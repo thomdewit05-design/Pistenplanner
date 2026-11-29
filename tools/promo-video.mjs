@@ -32,10 +32,11 @@ if(stills){
   console.log(`${stills.length} beelden in ${out}`);
 } else {
   const dir = join(ROOT, "store/video/.frames"); await rm(dir, {recursive:true, force:true}); await mkdir(dir, {recursive:true});
-  const n = DUR * FPS;
-  for(let i = 0; i < n; i++){ await p.evaluate(t => seek(t), i / FPS); await p.screenshot({path:join(dir, `f${String(i).padStart(5, "0")}.jpg`), type:"jpeg", quality:95}); if(i % 150 === 0) console.log(`${i}/${n}`); }
+  // BLUR=2: twee keer zoveel beelden vastleggen en per twee mengen tot FPS: echte bewegingsonscherpte (voor de merkfilm)
+  const BLUR = Math.max(1, +process.env.BLUR || 1), CAP = FPS * BLUR, n = Math.round(DUR * CAP);
+  for(let i = 0; i < n; i++){ await p.evaluate(t => seek(t), i / CAP); await p.screenshot({path:join(dir, `f${String(i).padStart(5, "0")}.jpg`), type:"jpeg", quality:95}); if(i % 150 === 0) console.log(`${i}/${n}`); }
   const mp4 = join(ROOT, `store/video/skipilot-${PAGE}-${lang}.mp4`);
-  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", join(dir, "f%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "slow", "-movflags", "+faststart", mp4], {stdio:"inherit"});
+  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(CAP), "-i", join(dir, "f%05d.jpg"), ...(BLUR > 1 ? ["-vf", `tmix=frames=${BLUR},fps=${FPS}`] : []), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", process.env.CRF || "18", "-preset", "slow", "-movflags", "+faststart", mp4], {stdio:"inherit"});
   await rm(dir, {recursive:true, force:true});
   if(r.status !== 0){ console.log("ffmpeg mislukt"); process.exitCode = 1; } else console.log(mp4);
 }

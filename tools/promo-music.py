@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Muziek voor de trailer (store/video/promo-trailer.html), helemaal met code gemaakt, dus vrij van rechten.
 
-  python3 tools/promo-music.py [trailer|feel]
+  python3 tools/promo-music.py [trailer|feel|brand]
 
 120 slagen per minuut, 15 s: twee seconden aanloop (alleen een aanzwellende klank), tien seconden beat
 (basdrum op elke slag, klap op 2 en 4, hi-hat, bas en een getokkeld akkoord: Am, F, C, G), een stilte met één klap
@@ -15,7 +15,7 @@ import numpy as np, soundfile as sf
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 import json, sys
 TRACK = sys.argv[1] if len(sys.argv) > 1 else "trailer"
-SR, DUR, BEAT = (44100, 18.2, 0.64) if TRACK == "feel" else (44100, 15.0, 0.5)
+SR, DUR, BEAT = {"feel": (44100, 18.2, 0.64), "brand": (44100, 30.5, 0.64)}.get(TRACK, (44100, 15.0, 0.5))
 N = int(SR * DUR); out = np.zeros(N); rng = np.random.default_rng(3)
 tt = lambda d: np.arange(int(d * SR)) / SR
 def add(x, at, gain=1.0):
@@ -80,7 +80,50 @@ def feel():
         json.dump({"beat": BEAT, "g0": G0, "bar": BAR, "drop": G0 + BAR, "brk": brk, "hit": hit, "left": LEFT, "right": RIGHT, "leftGrid": [0, .16, .64, .80],
                    "patterns": [{"t": round(t0, 3), "side": sd, "exact": ex} for t0, sd, ex in pats]}, f)
 
-(feel if TRACK == "feel" else trailer)()
+# "brand" (store/video/promo-brand.html): de merkfilm van 30,5 s. Rustig en breed: wind en een lage klank bij het eerste licht,
+# getokkelde noten bij de telefoon, de volle beat met de tikken van de Watch tijdens de afdaling, lucht bij de zon, alles terug
+# bij het gouden uur, en een slotklank met het tikpatroon als herkenningsgeluid. Maten van 2,56 s vanaf 1,28 s; de scènes beginnen op een maat.
+def brand():
+    G0, BAR, S16 = 1.28, 2.56, .16; pats = []
+    t = tt(DUR); wind = lowpass(rng.standard_normal(len(t)), .03) * (.6 + .4 * np.sin(2 * np.pi * .23 * t))
+    add(wind * np.clip(1 - t / 9, 0, 1) * np.minimum(1, t / 1.5), 0, 1.6); add(wind * np.clip((t - 26) / 3, 0, 1), 0, 1.0)
+    t = tt(4.2); add(np.sin(2 * np.pi * 55 * t) * np.minimum(1, t / 2.5) * np.exp(-np.maximum(0, t - 3.4) / .5), 0, .3)           # lage klank bij het eerste licht
+    for bar in range(10):                                                      # maat 0 begint op 1,28 s; maat 10 (26,88 s) is het slot
+        b0 = G0 + bar * BAR; root, chord = CH[bar % 4]
+        sec = "light" if bar < 1 else "phone" if bar < 3 else "dive" if bar < 6 else "sun" if bar < 8 else "gold"
+        add(pad(chord, BAR + .4) * np.minimum(1, tt(BAR + .4) / .5) * np.exp(-tt(BAR + .4) / 2.6), b0, .2 if sec != "light" else .12)
+        if sec in ("phone", "sun"):                                             # getokkeld, open
+            for k in range(8): add(pluck(chord[k % 3] + (12 if sec == "sun" or k % 4 > 1 else 0), .5), b0 + k * 2 * S16, .2)
+            if sec == "sun":
+                for q in range(4): add(kick(), b0 + q * BEAT, .45)
+                for h in range(8): add(hat(), b0 + h * 2 * S16 + S16, .12)
+        if sec in ("dive", "gold"):                                             # de volle beat
+            for q in range(4): add(kick(), b0 + q * BEAT, .9)
+            add(clap(), b0 + BEAT, .42); add(clap(), b0 + 3 * BEAT, .42)
+            for h in range(16): add(hat(), b0 + h * S16, .18 if h % 2 else .09)
+            for q in range(4): add(bass(root - 12, BEAT * .9), b0 + q * BEAT + (S16 * 2 if q % 2 else 0), .5)
+            for k in range(8): add(pluck(chord[k % 3] + (12 if k % 4 > 1 else 0) + (12 if sec == "gold" else 0), .3), b0 + k * 2 * S16 + S16, .14)
+        if sec == "dive":                                                       # de tikken van de Watch: links op de eerste slag, rechts op de derde
+            pats += [[b0, "L", 0], [b0 + 8 * S16, "R", 0]]
+            for o in (0, 1, 4, 5): add(tap(), b0 + o * S16, .8)
+            for o in (8, 9, 10): add(tap(), b0 + o * S16, .8)
+        if bar in (2, 7):                                                       # aanzwellen naar de volgende scène
+            t = tt(BAR); add(lowpass(rng.standard_normal(len(t)), .1) * (t / BAR) ** 3, b0, .28)
+    hit = G0 + 10 * BAR; t = tt(3.6)
+    add(pad(CH[0][1] + [69, 76], 3.6) * np.minimum(1, t / .03) * np.exp(-t / 1.5), hit, .42); add(kick(), hit, .95); add(bass(33, 2.6), hit, .6)
+    pats.append([hit + .96, "R", 1])
+    for o in RIGHT: add(tap(), hit + .96 + o, .9)                               # het herkenningsgeluid onder het logo
+    # galm: een paar vertraagde, gedempte kopieën van het geheel
+    global out
+    wet = np.zeros(N)
+    for d, g in ((.089, .28), (.137, .22), (.211, .17), (.331, .12), (.487, .08)):
+        k = int(d * SR); wet[k:] += out[:-k] * g
+    out = out + lowpass(wet, .25) * .7
+    with open(os.path.join(ROOT, "store/video", "brand-beats.json"), "w") as f:
+        json.dump({"beat": BEAT, "g0": G0, "bar": BAR, "scenes": {"phone": G0 + BAR, "dive": G0 + 3 * BAR, "sun": G0 + 6 * BAR, "gold": G0 + 8 * BAR, "end": hit}, "left": LEFT, "right": RIGHT, "leftGrid": [0, .16, .64, .80],
+                   "patterns": [{"t": round(t0, 3), "side": sd, "exact": ex} for t0, sd, ex in pats]}, f)
+
+{"feel": feel, "brand": brand}.get(TRACK, trailer)()
 out = np.tanh(out * 1.15); out = out / np.max(np.abs(out)) * .9; out[-int(.05 * SR):] *= np.linspace(1, 0, int(.05 * SR))
 base = os.path.join(ROOT, "store/video", f"skipilot-promo-{TRACK}-en")
 sf.write(base + "-music.wav", out.astype(np.float32), SR)

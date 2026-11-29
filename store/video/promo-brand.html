@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skipilot: first light to last lift</title>
+<!-- De merkfilm "First light to last lift": 1080×1920, 30,5 s, geen stem. Eén skidag in het licht van de dag: koud blauw bij het eerste licht,
+     helder midden op de dag, goud bij de laatste lift, nacht bij het logo. Alle beelden komen uit de echte app (store/video/clips, shots).
+     Afwerking: mengen tussen opgenomen beelden (de camera glijdt), kleur en gloed per scène, vignet, filmkorrel, lichtstralen, zwarte balken,
+     en een telefoon en Watch die als objecten in perspectief draaien. De tijden komen uit brand-beats.json (tools/promo-music.py brand),
+     zodat beeld en muziek gelijk lopen. Maken: python3 tools/promo-music.py brand && PAGE=promo-brand FPS=60 BLUR=2 node tools/promo-video.mjs en
+     && python3 tools/promo-music.py brand -->
+<link rel="stylesheet" href="../../vendor/fonts.css">
+<style>
+  html,body{margin:0;background:#000;overflow:hidden}
+  #stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:0 0;font-family:'Barlow',system-ui,sans-serif;color:#fff;background:#03060A}
+  .abs{position:absolute;left:0;top:0;will-change:transform,opacity}
+  .full{width:1080px;height:1920px}
+  #plate{transform-origin:50% 50%}
+  #plate img{position:absolute;left:0;top:0;width:1080px;height:1920px;object-fit:cover}
+  #tint{mix-blend-mode:multiply} #glowc{mix-blend-mode:soft-light} #ray{mix-blend-mode:screen;opacity:0}
+  #vig{background:radial-gradient(75% 55% at 50% 48%,rgba(0,0,0,0) 40%,rgba(0,0,0,.72) 100%)}
+  #floor{background:linear-gradient(180deg,rgba(0,0,0,0) 52%,rgba(0,0,0,.62) 76%,rgba(0,0,0,.8) 100%)}
+  #grain{left:-120px;top:-120px;width:1320px;height:2160px;mix-blend-mode:overlay;opacity:.16}
+  #bars i{position:absolute;left:0;width:1080px;height:132px;background:#000}
+  #hud{left:70px;top:176px;font-weight:600;font-size:40px;letter-spacing:8px;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.82)}
+  #hud i{display:inline-block;width:12px;height:12px;border-radius:50%;background:#FFC400;margin-right:16px;vertical-align:5px}
+  #line{left:0;top:1330px;width:1080px;text-align:center}
+  #line b{display:block;font-weight:600;font-size:108px;line-height:1;letter-spacing:-2.5px;text-shadow:0 6px 40px rgba(0,0,0,.6)}
+  #line u{display:block;width:90px;height:4px;margin:34px auto 0;background:#FFC400;text-decoration:none}
+  /* de telefoon als object */
+  #scene3d{width:1080px;height:1920px;perspective:1900px;perspective-origin:50% 45%}
+  #phone{left:230px;top:330px;width:620px;height:1297px;transform-style:preserve-3d}
+  #phone .body{position:absolute;inset:0;border-radius:96px;background:linear-gradient(120deg,#C9D0D8 0%,#5B6470 14%,#161B22 46%,#2B323C 72%,#B9C1CB 100%);box-shadow:0 80px 160px rgba(0,0,0,.75),0 0 0 2px rgba(255,255,255,.25) inset}
+  #phone .bezel{position:absolute;inset:8px;border-radius:88px;background:#020305}
+  #phone .scr{position:absolute;left:21px;top:21px;width:578px;height:1255px;border-radius:70px;overflow:hidden;background:#dfe9f3}
+  #phone .scr img{position:absolute;left:0;top:0;width:100%;height:100%}
+  #phone .glass{position:absolute;left:21px;top:21px;width:578px;height:1255px;border-radius:70px;overflow:hidden;pointer-events:none}
+  #phone .glass i{position:absolute;left:-60%;top:-20%;width:90%;height:140%;background:linear-gradient(100deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.34) 50%,rgba(255,255,255,0) 70%)}
+  #tapr{width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:8px solid #FFC400;opacity:0}
+  #fing{width:80px;height:80px;margin:-40px 0 0 -40px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 10px rgba(255,255,255,.25),0 10px 30px rgba(0,0,0,.4);opacity:0}
+  /* de Watch als object */
+  #watch{left:560px;top:1020px;width:400px;height:478px;transform-style:preserve-3d;opacity:0}
+  #watch .case{position:absolute;inset:0;border-radius:104px;background:linear-gradient(135deg,#D5DAE0 0%,#59616C 16%,#0b0f14 50%,#333A45 80%,#C2C9D2 100%);box-shadow:0 60px 120px rgba(0,0,0,.75),0 0 0 2px rgba(255,255,255,.25) inset}
+  #watch img{position:absolute;left:23px;top:27px;width:354px;height:424px;border-radius:80px}
+  #watch .glass{position:absolute;left:23px;top:27px;width:354px;height:424px;border-radius:80px;overflow:hidden}
+  #watch .glass i{position:absolute;left:-70%;top:-20%;width:90%;height:140%;background:linear-gradient(100deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.3) 50%,rgba(255,255,255,0) 70%)}
+  #wring{left:560px;top:1020px;width:400px;height:478px;border-radius:112px;border:6px solid #FFC400;opacity:0}
+  #flash{background:#fff;opacity:0}
+  #end{text-align:center;opacity:0}
+  #end img{position:absolute;left:420px;top:560px;width:240px;height:240px;border-radius:56px;box-shadow:0 30px 120px rgba(31,127,214,.55)}
+  #end b{position:absolute;left:0;top:860px;width:1080px;font-weight:700;font-size:150px;letter-spacing:-4px}
+  #end p{position:absolute;left:0;top:1060px;width:1080px;margin:0;font-weight:600;font-size:60px;letter-spacing:-.5px}
+  #end p em{font-style:normal;color:#FFC400}
+  #end small{position:absolute;left:0;top:1180px;width:1080px;font-weight:600;font-size:34px;letter-spacing:8px;text-transform:uppercase;color:#9FB6CC}
+  #end .dots{position:absolute;left:0;top:1290px;width:1080px} #end .dots i{display:inline-block;width:20px;height:20px;margin:0 9px;border-radius:50%;background:rgba(255,255,255,.2)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="plate" class="abs full"><img id="p0" alt=""><img id="p1" alt=""></div>
+  <div id="tint" class="abs full"></div><div id="glowc" class="abs full"></div><div id="ray" class="abs full"></div>
+  <div id="scene3d" class="abs">
+    <div id="phone" class="abs"><div class="body"></div><div class="bezel"></div><div class="scr"><img id="sMap" src="shots/en/map.png" alt=""><img id="sRoute" src="shots/en/route.png" alt=""><div id="fing" class="abs"></div><div id="tapr" class="abs"></div></div><div class="glass"><i></i></div></div>
+    <div id="wring" class="abs"></div>
+    <div id="watch" class="abs"><div class="case"></div><img id="wl" src="shots/watch-en/left.png" alt=""><img id="wr" src="shots/watch-en/right.png" alt=""><div class="glass"><i></i></div></div>
+  </div>
+  <div id="vig" class="abs full"></div><div id="floor" class="abs full"></div>
+  <div id="line" class="abs"><b></b><u></u></div>
+  <div id="end" class="abs full"><img src="../../icons/icon-512.png" alt=""><b>Skipilot</b><p>Feel the <em>mountain.</em></p><small>Free on the App Store</small><div class="dots"><i></i><i></i><i></i></div></div>
+  <div id="grain" class="abs"></div>
+  <div id="hud" class="abs"><i></i><span></span></div>
+  <div id="bars" class="abs full"><i style="top:0"></i><i style="bottom:0"></i></div>
+  <div id="flash" class="abs full"></div>
+</div>
+<script src="kit.js"></script>
+<script>
+const DUR = 30.5; let B = null, SC = null, TAPS = [];
+// filmkorrel: één keer een ruisvlak maken (vaste reeks, dus elk beeld is herhaalbaar) en per beeld verschuiven
+{ const c = document.createElement("canvas"); c.width = c.height = 220; const x = c.getContext("2d"), d = x.createImageData(220, 220); let s = 12345;
+  for(let i = 0; i < d.data.length; i += 4){ s = (s * 1103515245 + 12345) & 0x7fffffff; const v = 96 + (s >> 16) % 128; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  x.putImageData(d, 0, 0); $("grain").style.backgroundImage = `url(${c.toDataURL()})`; }
+const load = (img, src) => { if(img.dataset.src !== src){ img.dataset.src = src; img.src = src; PENDING.push(img.decode().catch(() => { document.body.dataset.missing = (document.body.dataset.missing || "") + " " + src; })); } };
+// een beeld uit een opname op een niet-hele plek: de twee buurbeelden gemengd, zodat de camera glijdt
+function plate(dir, n, pos){ const p = Math.max(0, Math.min(n - 1.001, pos)), i = Math.floor(p), f = p - i, name = k => `clips/${dir}/${String(k).padStart(4, "0")}.jpg`;
+  load($("p0"), name(i)); load($("p1"), name(Math.min(n - 1, i + 1))); $("p1").style.opacity = f; }
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), rgba = c => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${c[3]})`;
+// licht per scène: [vermenigvuldigkleur, warme of koele gloed, helderheid, verzadiging, contrast]
+const LOOK = {night:[[40, 60, 110, 1], [60, 90, 180, .5], .42, .7, 1.1], dawn:[[150, 170, 215, 1], [255, 170, 110, .35], .82, .85, 1.08], day:[[255, 255, 255, 1], [255, 255, 255, 0], 1.04, 1.05, 1.1],
+  noon:[[255, 244, 226, 1], [255, 210, 120, .3], .9, 1.1, 1.12], gold:[[255, 205, 150, 1], [255, 150, 60, .5], .98, 1.15, 1.12], dusk:[[70, 80, 130, 1], [255, 140, 80, .25], .5, .8, 1.1]};
+function look(a, b, k){ const A = LOOK[a], Bk = LOOK[b]; $("tint").style.background = rgba(mix(A[0], Bk[0], k)); $("glowc").style.background = `radial-gradient(80% 50% at 62% 30%,${rgba(mix(A[1], Bk[1], k))},rgba(0,0,0,0))`;
+  $("plate").style.filter = `brightness(${lerp(A[2], Bk[2], k)}) saturate(${lerp(A[3], Bk[3], k)}) contrast(${lerp(A[4], Bk[4], k)})`; }
+const blurIn = (el, u) => { el.style.opacity = u; el.style.filter = u < 1 ? `blur(${(1 - u) * 14}px)` : "none"; };
+const hm = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(Math.floor(m % 60)).padStart(2, "0");
+function setup(b){ B = b; SC = b.scenes; for(const p of b.patterns){ const off = p.side === "L" ? (p.exact ? b.left : b.leftGrid) : b.right; p.taps = off.map(o => p.t + o); p.end = p.taps[p.taps.length - 1] + .3; TAPS.push(...p.taps); } }
+const N3 = 450;
+function render(t){
+  if(!B) return;
+  const s = t < SC.phone ? "light" : t < SC.dive ? "phone" : t < SC.sun ? "dive" : t < SC.gold ? "sun" : t < SC.end ? "gold" : "end", P = $("plate");
+  // ----- de plaat en het licht -----
+  let zoom = 1.1, rot = 0, blur = 0, clock = 418;
+  if(s === "light" || s === "phone"){ plate("en-zermatt/full", 300, 8 + t * 9); zoom = 1.28 - t * .012; clock = 418 + t * 10;
+    if(s === "light") look("night", "dawn", eio(seg(t, .3, SC.phone))); else { look("dawn", "day", eio(seg(t, SC.phone, SC.dive - .3)) * .7); blur = eio(seg(t, SC.phone - .2, SC.phone + .7)) * 16 * (1 - seg(t, SC.dive - .25, SC.dive)); } }
+  else if(s === "dive"){ const lt = t - SC.dive, d = SC.sun - SC.dive; plate("en-3v/full", N3, 12 + (lt / d) * (N3 - 30) * (.55 + .45 * eio(lt / d))); zoom = lerp(1.75, 1.12, eo(seg(lt, 0, 1.4))); look("day", "noon", lt / d); clock = 510 + lt / d * 190; }
+  else if(s === "sun"){ const lt = t - SC.sun, d = SC.gold - SC.sun; plate("en/sun", 136, 58 + lt / d * 46); zoom = 1.5 + lt * .02; look("noon", "noon", 0); clock = 712 + lt / d * 184; }
+  else { const lt = t - SC.gold, d = SC.end - SC.gold; plate("en-arlberg/full", 300, 70 + lt * 26); zoom = 1.16 + lt * .008;
+    if(s === "gold"){ look("gold", "gold", 0); clock = 960 + lt / d * 30; } else { look("gold", "dusk", eio(seg(t, SC.end, SC.end + 1.6))); blur = eio(seg(t, SC.end, SC.end + 1.2)) * 10; clock = 990 + (t - SC.end) * 8; } }
+  // de tik op de pols geeft het beeld een klein duwtje
+  let last = -9; for(const x of TAPS) if(x <= t) last = x; const dt = t - last, hit = dt < .13 ? Math.sin(Math.PI * dt / .13) * (1 - dt / .26) : 0;
+  let Pt = B.patterns[0]; for(const p of B.patterns) if(t >= p.t - .05) Pt = p; const act = t >= Pt.t - .05 && t < Pt.end && s === "dive", L = Pt.side === "L";
+  const lean = act ? (L ? -1 : 1) * eo(seg(t, Pt.t, Pt.t + .3)) * (1 - seg(t, Pt.end - .2, Pt.end + .2)) : 0; rot = lean * 3.2;
+  P.style.transform = `scale(${zoom + hit * .012}) rotate(${rot}deg) translateX(${lean * -26}px)`; if(blur) P.style.filter += ` blur(${blur}px)`;
+  // scènewissels: zacht overvloeien via een korte dip, behalve de duik (harde snede met een flits)
+  const dip = [SC.phone, SC.sun, SC.gold].reduce((m, c) => Math.max(m, 1 - Math.abs(t - c) / .28), 0); P.style.opacity = 1 - Math.max(0, dip) * .85;
+  $("flash").style.opacity = t >= SC.dive ? Math.max(0, 1 - (t - SC.dive) / .14) * .7 : 0;
+  // lichtstraal bij het eerste licht en het gouden uur
+  const rk = s === "light" ? seg(t, .8, SC.phone) : s === "gold" ? seg(t, SC.gold, SC.end) : -1, R = $("ray");
+  if(rk >= 0){ R.style.opacity = Math.sin(Math.PI * rk) * (s === "gold" ? .5 : .42); R.style.background = `linear-gradient(${112 + rk * 14}deg,rgba(255,200,120,0) ${28 + rk * 22}%,rgba(255,${s === "gold" ? 170 : 205},130,.85) ${40 + rk * 22}%,rgba(255,200,120,0) ${54 + rk * 22}%)`; } else R.style.opacity = 0;
+  $("grain").style.backgroundPosition = `${(Math.floor(t * 30) * 73) % 220}px ${(Math.floor(t * 30) * 151) % 220}px`;
+  $("hud").querySelector("span").textContent = hm(clock); $("hud").style.opacity = Math.min(seg(t, .6, 1.4), 1 - seg(t, SC.end + .2, SC.end + .8));
+  // ----- de regels -----
+  const LINES = [[.9, SC.phone - .35, "First light."], [SC.phone + 2.56, SC.dive - .3, "One tap."], [SC.dive + 5.12, SC.sun - .3, "Don’t look down."], [SC.sun + .5, SC.gold - .35, "Find the sun."], [SC.gold + .5, SC.end - .3, "Make the last lift."]];
+  const ln = LINES.find(l => t >= l[0] && t < l[1]), Ln = $("line");
+  if(ln){ Ln.querySelector("b").textContent = ln[2]; const u = Math.min(eo(seg(t, ln[0], ln[0] + .55)), 1 - seg(t, ln[1] - .3, ln[1])); blurIn(Ln, u); Ln.style.transform = `translateY(${(1 - eo(seg(t, ln[0], ln[0] + .7))) * 26 + (s === "phone" ? 150 : 0)}px)`; Ln.querySelector("u").style.transform = `scaleX(${eo(seg(t, ln[0] + .2, ln[0] + .9))})`; } else Ln.style.opacity = 0;
+  // ----- de telefoon -----
+  const Ph = $("phone"), pu = eio(seg(t, SC.phone, SC.phone + 1.5)), po = seg(t, SC.dive - .32, SC.dive), ry = lerp(-62, -14, pu) + (t - SC.phone) * 1.6 - po * 30, rx = lerp(14, 6, pu);
+  Ph.style.opacity = s === "phone" ? Math.min(1, seg(t, SC.phone, SC.phone + .35)) : 0;
+  Ph.style.transform = `translate3d(${lerp(520, 0, pu)}px,${lerp(120, -130, pu)}px,${lerp(-500, -260, pu) + po * 1100}px) rotateY(${ry}deg) rotateX(${rx}deg) rotateZ(${lerp(5, -1.5, pu)}deg)`;
+  Ph.querySelector(".glass i").style.transform = `translateX(${(ry + 62) * 22}px)`;
+  const tapT = SC.phone + 2.24, fu = eo(seg(t, tapT - .7, tapT - .08)); $("fing").style.left = lerp(430, 289, fu) + "px"; $("fing").style.top = lerp(1300, 1105, fu) + "px";
+  $("fing").style.opacity = Math.min(seg(t, tapT - .7, tapT - .5), 1 - seg(t, tapT + .15, tapT + .35)); $("fing").style.transform = `scale(${1 - Math.max(0, 1 - Math.abs(t - tapT) / .1) * .22})`;
+  const tk = seg(t, tapT, tapT + .55); $("tapr").style.left = "289px"; $("tapr").style.top = "1105px"; $("tapr").style.opacity = tk > 0 && tk < 1 ? 1 - tk : 0; $("tapr").style.transform = `scale(${.3 + tk * 1.6})`;
+  $("sRoute").style.opacity = seg(t, tapT + .08, tapT + .3);
+  // ----- de Watch -----
+  const W = $("watch"), wi = eo(seg(t, SC.dive + .25, SC.dive + 1.0)), wo = seg(t, SC.sun - .45, SC.sun - .1), sh = hit * (L ? -1 : 1) * 22;
+  W.style.opacity = s === "dive" ? wi * (1 - wo) : 0; $("wl").style.opacity = L ? 1 : 0; $("wr").style.opacity = L ? 0 : 1;
+  const wt = `translate3d(${sh + (1 - wi) * 420 + wo * 300}px,${wo * 120}px,${hit * 60}px) rotateY(${-24 + wi * 6 + sh * .3}deg) rotateX(9deg) rotateZ(${-5 + sh * .1}deg)`; W.style.transform = wt + ` scale(${1.12 + hit * .04})`;
+  W.querySelector(".glass i").style.transform = `translateX(${(t - SC.dive) * 60}px)`;
+  const wrk = seg(t, last, last + .45), Wr = $("wring"); Wr.style.opacity = s === "dive" && wrk > 0 && wrk < 1 ? (1 - wrk) * wi * (1 - wo) : 0; Wr.style.transform = wt + ` scale(${1.12 * (1 + wrk * .3)})`;
+  // ----- het slot -----
+  const E = $("end"), eu = seg(t, SC.end + .1, SC.end + .9); E.style.opacity = s === "end" ? 1 : 0;
+  E.querySelector("img").style.opacity = eu; E.querySelector("img").style.transform = `scale(${lerp(1.25, 1, eo(eu))})`; blurIn(E.querySelector("b"), eo(seg(t, SC.end + .3, SC.end + 1.0)));
+  blurIn(E.querySelector("p"), eo(seg(t, SC.end + 1.0, SC.end + 1.7))); E.querySelector("small").style.opacity = seg(t, SC.end + 1.9, SC.end + 2.4);
+  const fin = B.patterns[B.patterns.length - 1]; [...E.querySelectorAll(".dots i")].forEach((d, i) => { const on = t >= fin.taps[i]; d.style.background = on ? "#FFC400" : "rgba(255,255,255,.2)"; d.style.transform = `scale(${on ? 1 + Math.max(0, 1 - (t - fin.taps[i]) / .2) * .6 : 1})`; d.parentNode.style.opacity = seg(t, SC.end + .7, SC.end + .95); });
+}
+fetch("brand-beats.json").then(r => r.json()).then(b => { setup(b); boot(DUR, render); });
+</script>
+</body>
+</html>
