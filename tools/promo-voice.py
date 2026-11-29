@@ -138,6 +138,15 @@ SCRIPTS = {
   # chat: promo-chat.html; een chat lees je, dus alleen de slotzin is gesproken. De plopjes staan op de tijden van MSGS.
   "chat": (22.5, [
     (19.85, 22.50, "Stop losing your friends. Ski pilot. It's free.")]),
+  # sun: promo-sun.html (de dag 1–9,2 s, tussenzin 9,4 s, schakelaar om op 12,4 s, slot 15,4 s)
+  "sun": (18.0, [
+    (0.20, 2.20, "Skiing in the shade all day?"),
+    (2.70, 5.60, "Watch the sun move across the mountain."),
+    (6.00, 9.10, "Morning sun here. Afternoon sun there."),
+    (9.50, 11.00, "Ski pilot knows where it is."),
+    (11.20, 12.40, "So flip one switch."),
+    (12.70, 15.20, "And your whole day chases the sun."),
+    (15.60, 18.00, "Ski pilot. Chase the sun.")]),
 }
 # Geluidseffecten per video: (soort, tijdstip). Met code gemaakt, geen bestanden.
 SFX = {"quiz": [("tick", 2.6 + i * 4 + k) for i in range(5) for k in range(3)] + [("ding", 2.6 + i * 4 + 3) for i in range(5)] + [("ding", 22.7)],
@@ -149,6 +158,7 @@ SFX["tbar"] = SFX["pov"]
 SFX["vs"] = [("whoosh", 1.85)] + [("thud", 2.1 + i * 3.55) for i in range(4)] + [("ding", 2.1 + i * 3.55 + 1.75) for i in range(4)] + [("ding", 16.35)]
 SFX["blue"] = [("tick", 3.2), ("whoosh", 5.8), ("ding", 15.6), ("whoosh", 17.85)]
 SFX["chat"] = [("pop", t) for t in (0.3, 1.4, 2.5, 3.6, 4.9, 6.3, 7.5, 8.7, 10.2, 11.4, 12.5, 13.8, 15.9, 17.3, 18.2)] + [("tick", 19.0), ("ding", 13.8), ("whoosh", 19.5)]
+SFX["sun"] = [("whoosh", 0.9), ("tick", 12.4), ("ding", 12.9), ("whoosh", 15.2)]
 SFX["top5"] = [("whoosh", 1.9)] + [(k, 2.2 + i * 3.2 + d) for i in range(5) for k, d in (("tick", .25), ("tick", .65), ("thud", 1.1))] + [("ding", 16.1), ("ding", 18.2)]
 WANT = args[1:] or list(SCRIPTS)
 k = Kokoro(os.path.join(KDIR, "kokoro-v1.0.onnx"), os.path.join(KDIR, "voices-v1.0.bin"))

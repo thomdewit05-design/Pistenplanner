@@ -22,6 +22,9 @@ const AREA = process.env.AREA || "Les Trois Vallées", TAG = process.env.TAG ? "
 const browser = await chromium.launch();
 const ctx = await browser.newContext({viewport:{width:430, height:932}, deviceScaleFactor:+process.env.DSF || 1.5, isMobile:true, hasTouch:true, serviceWorkers:"block", locale:lang, permissions:["geolocation"], geolocation:{latitude:45.33, longitude:6.58, accuracy:8}});
 await ctx.addInitScript(l => { localStorage.setItem("pp-onboarded", "1"); localStorage.setItem("pp-new-2", "1"); localStorage.setItem("pp-lang", l); localStorage.setItem("pp-theme", "light"); }, lang);
+// CLOCK=08:30 (UTC+1, de Alpen in de winter): de klok van de pagina begint op die tijd en loopt gewoon door, zodat de dagroute een hele skidag plant, ook als je 's middags opneemt
+if(process.env.CLOCK){ const [h, m] = process.env.CLOCK.split(":").map(Number), d = new Date(); d.setUTCHours(h - 1, m, 0, 0); const OFFSET = d.getTime() - Date.now();
+  await ctx.addInitScript(off => { const D0 = Date; class D extends D0 { constructor(...a){ if(a.length) super(...a); else super(D0.now() + off); } static now(){ return D0.now() + off; } } window.Date = D; }, OFFSET); }
 const p = await ctx.newPage(); p.on("pageerror", e => console.log("fout in de pagina:", e.message));
 await p.goto(`http://localhost:${PORT}/index.html`); await p.waitForFunction(() => typeof S !== "undefined" && S.index.length > 0);
 await p.evaluate(async name => { closePicker(); const r = S.index.find(r => r[1] === name); localStorage.setItem("pp-dl-" + r[0], JSON.stringify({v:1, t:Date.now()})); await openArea(r[0]); document.documentElement.classList.add("ios"); return 0; }, AREA);

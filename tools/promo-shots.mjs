@@ -26,6 +26,9 @@ await ctx.addInitScript(l => {
   const d = new Date(), key = "pp-day:" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
   localStorage.setItem(key, JSON.stringify({areaName:"Les Trois Vallées", pts:[], sum:{n:900, km:31.4, hm:6200, runs:17, vmax:71, secs:5.2 * 3600, lifts:15, jumps:3, airMax:600, from:Date.now() - 6 * 3600e3, pistes:{}}}));
 }, lang);
+// CLOCK=08:30 (UTC+1, de Alpen in de winter): de klok van de pagina begint op die tijd en loopt gewoon door, zodat de dagroute een hele skidag plant, ook als je 's middags opneemt
+if(process.env.CLOCK){ const [h, m] = process.env.CLOCK.split(":").map(Number), d = new Date(); d.setUTCHours(h - 1, m, 0, 0); const OFFSET = d.getTime() - Date.now();
+  await ctx.addInitScript(off => { const D0 = Date; class D extends D0 { constructor(...a){ if(a.length) super(...a); else super(D0.now() + off); } static now(){ return D0.now() + off; } } window.Date = D; }, OFFSET); }
 const p = await ctx.newPage(); p.on("pageerror", e => console.log("fout in de pagina:", e.message));
 await p.goto(`http://localhost:${PORT}/index.html`); await p.waitForFunction(() => typeof S !== "undefined" && S.index.length > 0);
 await p.evaluate(async name => { closePicker(); const r = S.index.find(r => r[1] === name); localStorage.setItem("pp-dl-" + r[0], JSON.stringify({v:1, t:Date.now()})); await openArea(r[0]); document.documentElement.classList.add("ios"); return 0; }, AREA);
@@ -117,7 +120,7 @@ if(want("group")){
 await p.evaluate(() => { dayRoute(); return 0; }); await p.waitForTimeout(9000);
 // de cijfers van de dagroute zoals de app ze toont, voor de video
 { const info = await p.evaluate(() => { const pk = document.getElementById("peek"); const nodes = S.path.flatMap(s => [s.e.a, s.e.b]).map(n => S.area.nodes[n]);
-    return {area:S.area.row[1], cc:S.area.row[2], peek:pk ? pk.innerText.replace(/\s+/g, " ").trim() : "", top:Math.max(...nodes.map(n => n.ele || 0)), line:S.steps.flatMap(s => s.line).filter((p, i) => i % 3 === 0).map(p => { const q = map.latLngToContainerPoint([p[0], p[1]]); return [Math.round(q.x), Math.round(q.y), +p[0].toFixed(4)]; }), minLat:Math.min(...nodes.map(n => n.lat)), maxLat:Math.max(...nodes.map(n => n.lat))}; });
+    return {area:S.area.row[1], cc:S.area.row[2], peek:pk ? pk.innerText.replace(/\s+/g, " ").trim() : "", top:Math.max(...nodes.map(n => n.ele || 0)), line:S.steps.flatMap(s => s.line).filter((p, i) => i % 3 === 0).map(p => { const q = map.latLngToContainerPoint([p[0], p[1]]); return [Math.round(q.x), Math.round(q.y), +p[0].toFixed(4), +p[1].toFixed(4)]; }), lifts:S.path.filter(s => s.e.t === "l").map(s => s.e.name || "").filter((n, i, a) => n && n !== a[i - 1]), minLat:Math.min(...nodes.map(n => n.lat)), maxLat:Math.max(...nodes.map(n => n.lat))}; });
   await (await import("node:fs/promises")).writeFile(join(OUT, "route.json"), JSON.stringify(info, null, 1)); console.log("route:", JSON.stringify(info)); }
 if(want("route")) await shot("route");
 if(want("steps")){ await p.click("#peek .eta").catch(() => {}); await p.waitForTimeout(1500); await shot("steps"); await p.click("#handle").catch(() => {}); await p.waitForTimeout(800); }
