@@ -147,6 +147,16 @@ SCRIPTS = {
     (11.20, 12.40, "So flip one switch."),
     (12.70, 15.20, "And your whole day chases the sun."),
     (15.60, 18.00, "Ski pilot. Chase the sun.")]),
+  # arlberg: promo-arlberg.html (zelfde tijdlijn als zermatt; Zürs ±6,3 s, Zug ±7,8 s, de ring rond ±9 s, Stuben ±11,3 s)
+  "arlberg": (22.0, [
+    (0.10, 2.60, "Can one tap find the legendary White Ring?"),
+    (3.90, 6.10, "Eight thirty, in Leck. Let's see."),
+    (6.30, 8.80, "Zurs. Tsoog. Looking good."),
+    (9.00, 11.10, "The White Ring: done. Before lunch."),
+    (11.40, 14.30, "Then a bonus lap, to Stuben and Saint Anton."),
+    (14.60, 17.25, "And back to Leck."),
+    (17.35, 19.95, "Fifty-one kilometres. Twenty-five lifts. One tap."),
+    (20.05, 22.00, "Which resort next? Comment below.")]),
 }
 # Geluidseffecten per video: (soort, tijdstip). Met code gemaakt, geen bestanden.
 SFX = {"quiz": [("tick", 2.6 + i * 4 + k) for i in range(5) for k in range(3)] + [("ding", 2.6 + i * 4 + 3) for i in range(5)] + [("ding", 22.7)],
@@ -159,6 +169,7 @@ SFX["vs"] = [("whoosh", 1.85)] + [("thud", 2.1 + i * 3.55) for i in range(4)] + 
 SFX["blue"] = [("tick", 3.2), ("whoosh", 5.8), ("ding", 15.6), ("whoosh", 17.85)]
 SFX["chat"] = [("pop", t) for t in (0.3, 1.4, 2.5, 3.6, 4.9, 6.3, 7.5, 8.7, 10.2, 11.4, 12.5, 13.8, 15.9, 17.3, 18.2)] + [("tick", 19.0), ("ding", 13.8), ("whoosh", 19.5)]
 SFX["sun"] = [("whoosh", 0.9), ("tick", 12.4), ("ding", 12.9), ("whoosh", 15.2)]
+SFX["arlberg"] = [("tick", 1.12), ("whoosh", 2.55), ("ding", 9.0), ("ding", 17.35), ("whoosh", 19.9)]
 SFX["top5"] = [("whoosh", 1.9)] + [(k, 2.2 + i * 3.2 + d) for i in range(5) for k, d in (("tick", .25), ("tick", .65), ("thud", 1.1))] + [("ding", 16.1), ("ding", 18.2)]
 WANT = args[1:] or list(SCRIPTS)
 k = Kokoro(os.path.join(KDIR, "kokoro-v1.0.onnx"), os.path.join(KDIR, "voices-v1.0.bin"))
