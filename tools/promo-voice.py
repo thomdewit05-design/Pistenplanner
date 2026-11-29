@@ -135,6 +135,9 @@ SCRIPTS = {
     (12.70, 15.30, "Almost there..."),
     (15.65, 17.95, "Yes! Eight runs. Zero reds."),
     (18.10, 20.00, "Which resort next?")]),
+  # chat: promo-chat.html; een chat lees je, dus alleen de slotzin is gesproken. De plopjes staan op de tijden van MSGS.
+  "chat": (22.5, [
+    (19.85, 22.50, "Stop losing your friends. Ski pilot. It's free.")]),
 }
 # Geluidseffecten per video: (soort, tijdstip). Met code gemaakt, geen bestanden.
 SFX = {"quiz": [("tick", 2.6 + i * 4 + k) for i in range(5) for k in range(3)] + [("ding", 2.6 + i * 4 + 3) for i in range(5)] + [("ding", 22.7)],
@@ -145,6 +148,7 @@ SFX = {"quiz": [("tick", 2.6 + i * 4 + k) for i in range(5) for k in range(3)] +
 SFX["tbar"] = SFX["pov"]
 SFX["vs"] = [("whoosh", 1.85)] + [("thud", 2.1 + i * 3.55) for i in range(4)] + [("ding", 2.1 + i * 3.55 + 1.75) for i in range(4)] + [("ding", 16.35)]
 SFX["blue"] = [("tick", 3.2), ("whoosh", 5.8), ("ding", 15.6), ("whoosh", 17.85)]
+SFX["chat"] = [("pop", t) for t in (0.3, 1.4, 2.5, 3.6, 4.9, 6.3, 7.5, 8.7, 10.2, 11.4, 12.5, 13.8, 15.9, 17.3, 18.2)] + [("tick", 19.0), ("ding", 13.8), ("whoosh", 19.5)]
 SFX["top5"] = [("whoosh", 1.9)] + [(k, 2.2 + i * 3.2 + d) for i in range(5) for k, d in (("tick", .25), ("tick", .65), ("thud", 1.1))] + [("ding", 16.1), ("ding", 18.2)]
 WANT = args[1:] or list(SCRIPTS)
 k = Kokoro(os.path.join(KDIR, "kokoro-v1.0.onnx"), os.path.join(KDIR, "voices-v1.0.bin"))
@@ -175,11 +179,12 @@ for name in WANT:
         i = int(start * sr); x = x[:max(0, len(out) - i)]; out[i:i + len(x)] += x
     out = out / (float(np.max(np.abs(out))) or 1.0) * 0.82
     for kind, t0 in SFX.get(name, []):                                       # effecten onder de stem
-        n = int({"tick": .12, "whoosh": .8, "thud": .35}.get(kind, .9) * sr); tt = np.arange(n) / sr
+        n = int({"tick": .12, "whoosh": .8, "thud": .35, "pop": .16}.get(kind, .9) * sr); tt = np.arange(n) / sr
         if kind == "whoosh":                                                 # ruis die aanzwelt en wegsterft, met een lowpass die meeloopt
             rng = np.random.default_rng(int(t0 * 100)); nz = rng.standard_normal(n); env = np.sin(np.pi * tt / tt[-1]) ** 2; fx = np.zeros(n); y = 0.0
             for j in range(n): a = .02 + .25 * env[j]; y += a * (nz[j] - y); fx[j] = y
             fx = fx / (np.max(np.abs(fx)) or 1) * env * .3
+        elif kind == "pop": fx = np.sin(2 * np.pi * (420 + 500 * np.minimum(1, tt / .05)) * tt) * np.exp(-tt / .04) * .42   # het plopje van een bericht (toon die omhoog glijdt)
         elif kind == "thud": fx = (np.sin(2 * np.pi * (70 + 60 * np.exp(-tt / .03)) * tt) * np.exp(-tt / .07) + np.random.default_rng(7).standard_normal(n) * np.exp(-tt / .008) * .25) * .5   # doffe stempelklap
         elif kind == "tick": fx = (np.sin(2 * np.pi * 1500 * tt) * .6 + np.sin(2 * np.pi * 2300 * tt) * .3) * np.exp(-tt / .015) * .32
         else: fx = sum(np.sin(2 * np.pi * f * tt) * w for f, w in [(1318.5, .5), (1975.5, .3), (2637, .15)]) * np.exp(-tt / .28) * .34   # een heldere "ding" (E6, B6)
