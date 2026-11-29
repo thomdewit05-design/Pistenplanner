@@ -131,7 +131,7 @@ function render(t){
   const tk = seg(t, tapT, tapT + .55); $("tapr").style.left = "289px"; $("tapr").style.top = "1105px"; $("tapr").style.opacity = tk > 0 && tk < 1 ? 1 - tk : 0; $("tapr").style.transform = `scale(${.3 + tk * 1.6})`;
   $("sRoute").style.opacity = seg(t, tapT + .08, tapT + .3);
   // ----- de Watch -----
-  const W = $("watch"), wi = eo(seg(t, SC.dive + .25, SC.dive + 1.0)), wo = seg(t, SC.sun - .45, SC.sun - .1), sh = hit * (L ? -1 : 1) * 22;
+  const W = $("watch"), wi = eo(seg(t, SC.dive + .25, SC.dive + 1.0)), wo = seg(t, SC.dive + 4.75, SC.dive + 5.1), sh = hit * (L ? -1 : 1) * 22;
   W.style.opacity = s === "dive" ? wi * (1 - wo) : 0; $("wl").style.opacity = L ? 1 : 0; $("wr").style.opacity = L ? 0 : 1;
   const wt = `translate3d(${sh + (1 - wi) * 420 + wo * 300}px,${wo * 120}px,${hit * 60}px) rotateY(${-24 + wi * 6 + sh * .3}deg) rotateX(9deg) rotateZ(${-5 + sh * .1}deg)`; W.style.transform = wt + ` scale(${1.12 + hit * .04})`;
   W.querySelector(".glass i").style.transform = `translateX(${(t - SC.dive) * 60}px)`;
