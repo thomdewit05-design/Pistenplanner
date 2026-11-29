@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skipilot: feel the mountain</title>
+<!-- "Feel the mountain": 1080×1920, 18,2 s, geen stem. De tikken van de Apple Watch zijn het ritme van de muziek: links = tik-tik … tik-tik,
+     rechts = tik-tik-tik (Signal.pattern in de Watch-app). Beeld en geluid lopen gelijk omdat ze dezelfde tijden gebruiken:
+     tools/promo-music.py feel maakt de muziek én store/video/feel-beats.json; deze pagina leest dat bestand.
+     Maken: python3 tools/promo-music.py feel && PAGE=promo-feel FPS=60 node tools/promo-video.mjs en && python3 tools/promo-music.py feel -->
+<link rel="stylesheet" href="../../vendor/fonts.css">
+<style>
+  html,body{margin:0;background:#000;overflow:hidden}
+  #stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:0 0;font-family:'Barlow',system-ui,sans-serif;color:#fff;background:#05090E}
+  .abs{position:absolute;left:0;top:0;will-change:transform,opacity}
+  #shot{width:1080px;height:1920px;object-fit:cover;opacity:0}
+  #dim{width:1080px;height:1920px;background:radial-gradient(90% 60% at 50% 48%,rgba(5,9,14,.3),rgba(5,9,14,.8))}
+  #flash{width:1080px;height:1920px;background:#fff;opacity:0}
+  #watch{left:340px;top:0;width:400px;height:478px}
+  #watch .case{position:absolute;inset:0;border-radius:104px;background:linear-gradient(145deg,#9AA3AF 0%,#2A313B 20%,#0b0f14 50%,#3B434F 82%,#9AA3AF 100%);box-shadow:0 40px 100px rgba(0,0,0,.7)}
+  #watch img{position:absolute;left:23px;top:27px;width:354px;height:424px;border-radius:80px}
+  .ring{left:340px;top:0;width:400px;height:478px;border-radius:112px;border:8px solid #FFC400;opacity:0}
+  #say{left:0;top:1220px;width:1080px;text-align:center;font-weight:700;font-size:92px;letter-spacing:-2px}
+  #say em{font-style:normal;color:#FFC400}
+  #dots{left:0;top:1370px;width:1080px;text-align:center}
+  #dots i{display:inline-block;width:34px;height:34px;margin:0 10px;border-radius:50%;background:rgba(255,255,255,.22)} #dots i.gap{margin-left:54px} #dots i.on{background:#FFC400;box-shadow:0 0 30px rgba(255,196,0,.9)}
+  #arrow{left:0;top:470px;width:1080px;text-align:center;font-weight:700;font-size:620px;line-height:1;color:#FFC400;text-shadow:0 20px 80px rgba(0,0,0,.6);opacity:0}
+  #word{left:0;top:230px;width:1080px;text-align:center;font-weight:700;font-size:150px;line-height:.92;letter-spacing:-5px;text-transform:uppercase;text-shadow:0 10px 60px rgba(0,0,0,.6);opacity:0}
+  #end{left:0;top:0;width:1080px;height:1920px;opacity:0;background:#05090E;text-align:center}
+  #end h2{margin:520px 50px 0;font-weight:700;font-size:190px;line-height:.9;letter-spacing:-7px;text-transform:uppercase}
+  #end h2 em{font-style:normal;color:#FFC400}
+  #end .app{margin-top:110px} #end img{width:130px;height:130px;border-radius:30px;vertical-align:middle}
+  #end .app b{font-size:96px;font-weight:700;letter-spacing:-2px;vertical-align:middle;margin-left:26px}
+  #end p{margin:30px 0 0;font-weight:600;font-size:40px;letter-spacing:6px;text-transform:uppercase;color:#9FB6CC}
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="shot" class="abs" alt=""><div id="dim" class="abs"></div>
+  <div id="arrow" class="abs">←</div>
+  <div id="word" class="abs"></div>
+  <div id="rings"></div>
+  <div id="watch" class="abs"><div class="case"></div><img id="wl" src="shots/watch-en/left.png" alt=""><img id="wr" src="shots/watch-en/right.png" alt=""></div>
+  <div id="say" class="abs"></div><div id="dots" class="abs"></div>
+  <div id="flash" class="abs"></div>
+  <div id="end" class="abs"><h2>Feel the <em>mountain.</em></h2><div class="app"><img src="../../icons/icon-512.png" alt=""><b>Skipilot</b></div><p>iPhone + Apple Watch · Free</p></div>
+</div>
+<script src="kit.js"></script>
+<script>
+const DUR = 18.2; let B = null, TAPS = [];
+// per maat van de beat: [map met beelden, aantal, eerste beeld]; de woorden vallen op hele slagen na de inzet
+const CLIPS = [["en-zermatt/full", 300, 30], ["en-arlberg/full", 300, 60], ["en/full", 150, 20]];
+const WORDS = [[1, "No screen."], [3, "No map."], [5, "No stopping."], [9, "Just the<br>mountain."]];          // [slag na de inzet, tekst]
+const INTRO = ["Now.", "Close.", "Your.", "Eyes."];
+const rings = [0, 1, 2, 3].map(() => { const r = document.createElement("div"); r.className = "abs ring"; $("rings").appendChild(r); return r; });
+const frame = (img, dir, i, n) => { const src = `clips/${dir}/${String(Math.max(0, Math.min(n - 1, i))).padStart(4, "0")}.jpg`;
+  if(img.dataset.src !== src){ img.dataset.src = src; img.src = src; PENDING.push(img.decode().catch(() => { document.body.dataset.missing = (document.body.dataset.missing || "") + " " + src; })); } };
+function setup(b){ B = b; for(const p of b.patterns){ const off = p.side === "L" ? (p.exact ? b.left : b.leftGrid) : b.right; p.taps = off.map(o => p.t + o); p.end = p.taps[p.taps.length - 1] + .25; TAPS.push(...p.taps); } }
+function render(t){
+  if(!B) return;
+  const inGroove = t >= B.drop && t < B.brk, solo = t < B.g0 || (t >= B.brk && t < B.hit), bar1 = t >= B.g0 && t < B.drop;
+  // het patroon dat nu speelt (of het laatste)
+  let P = B.patterns[0]; for(const p of B.patterns) if(t >= p.t - .05) P = p; const active = t >= P.t - .05 && t < P.end, L = P.side === "L";
+  // de tik: hoe lang geleden was de laatste
+  let last = -9; for(const x of TAPS) if(x <= t) last = x; const dt = t - last, hitK = dt < .13 ? Math.sin(Math.PI * dt / .13) * (1 - dt / .26) : 0;
+  // beeld: de 3D-vlucht, kantelt mee met links en rechts
+  const S = $("shot");
+  if(inGroove){ const bar = Math.min(2, Math.floor((t - B.drop) / B.bar)), [dir, n, f0] = CLIPS[bar], lt = t - B.drop - bar * B.bar; frame(S, dir, Math.round(f0 + lt * 42), n);
+    const lean = active ? (L ? -1 : 1) * eo(seg(t, P.t, P.t + .25)) * (1 - seg(t, P.end - .2, P.end + .15)) : 0;
+    S.style.opacity = 1; S.style.transform = `scale(${1.22 + hitK * .03}) rotate(${lean * 5}deg) translateX(${lean * -40}px)`;
+    $("flash").style.opacity = Math.max(0, 1 - lt / .1) * .5; } else { S.style.opacity = 0; $("flash").style.opacity = t >= B.hit ? Math.max(0, 1 - (t - B.hit) / .12) * .6 : 0; }
+  // de Watch: groot in het midden als hij alleen te horen is, klein onderin tijdens de beat
+  const W = $("watch"), big = solo || bar1, k = inGroove ? eo(seg(t, B.drop, B.drop + .3)) : 0, sc = lerp(1.55, .62, k), wy = lerp(560, 1300, k);
+  const sh = hitK * (L ? -1 : 1) * 26; W.style.transformOrigin = "50% 50%"; W.style.transform = `translate(${sh}px,${wy}px) scale(${sc * (1 + hitK * .04)}) rotate(${sh * .12}deg)`;
+  W.style.opacity = t < B.hit ? Math.min(1, seg(t, 0, .25)) : 0; $("wl").style.opacity = L ? 1 : 0; $("wr").style.opacity = L ? 0 : 1;
+  rings.forEach((r, i) => { const x = P.taps[i]; const u = x != null ? seg(t, x, x + .45) : 0; r.style.opacity = u > 0 && u < 1 && t < B.hit ? 1 - u : 0; r.style.transform = `translate(0px,${wy}px) scale(${sc * (1 + u * .35)})`; });
+  // "This is left." / "This is right." en de stippen die het patroon laten zien
+  const say = $("say"), d = $("dots");
+  if(solo && t < B.g0){ say.innerHTML = L ? "This is <em>left.</em>" : "This is <em>right.</em>"; say.style.opacity = Math.min(seg(t, P.t - .05, P.t + .15), 1 - seg(t, P.t + 1.3, P.t + 1.5));
+    d.innerHTML = P.taps.map((x, i) => `<i class="${t >= x ? "on" : ""}${L && i === 2 ? " gap" : ""}"></i>`).join(""); d.style.opacity = say.style.opacity; }
+  else if(bar1){ const q = Math.floor((t - B.g0) / B.beat); say.innerHTML = INTRO[Math.min(3, q)]; say.style.opacity = 1; say.style.transform = `scale(${lerp(1.3, 1, eo(seg(t, B.g0 + q * B.beat, B.g0 + q * B.beat + .14)))})`; d.style.opacity = 0; }
+  else { say.style.opacity = 0; say.style.transform = ""; d.style.opacity = 0; }
+  // de pijl op elk patroon in de beat
+  const A = $("arrow"); if(inGroove && active){ const u = seg(t, P.t, P.t + .12); A.textContent = L ? "←" : "→"; A.style.opacity = u * (1 - seg(t, P.end - .15, P.end)); A.style.transform = `translateX(${(L ? -1 : 1) * (eo(seg(t, P.t, P.end)) * 90 - 30)}px) scale(${lerp(1.3, 1, eo(u)) + hitK * .05})`; } else A.style.opacity = 0;
+  // de woorden op de slag
+  const Wd = $("word"); let w = null; if(inGroove) for(const [q, txt] of WORDS){ const a = B.drop + q * B.beat; if(t >= a) w = [a, txt]; }
+  if(w){ const u = seg(t, w[0], w[0] + .12); Wd.innerHTML = w[1]; Wd.style.opacity = u * (1 - seg(t, B.brk - .12, B.brk)); Wd.style.transform = `scale(${lerp(1.25, 1, eo(u))})`; } else Wd.style.opacity = 0;
+  $("dim").style.opacity = inGroove ? 1 : 0;
+  const en = $("end"); en.style.opacity = t >= B.hit ? 1 : 0; en.querySelector("h2").style.transform = `scale(${lerp(1.25, 1, eo(seg(t, B.hit, B.hit + .35)))})`;
+  en.querySelector(".app").style.opacity = seg(t, B.hit + .9, B.hit + 1.3); en.querySelector("p").style.opacity = seg(t, B.hit + 1.4, B.hit + 1.8);
+}
+fetch("feel-beats.json").then(r => r.json()).then(b => { setup(b); boot(DUR, render); });
+</script>
+</body>
+</html>
