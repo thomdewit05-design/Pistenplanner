@@ -135,6 +135,16 @@ SCRIPTS = {
     (12.70, 15.30, "Almost there..."),
     (15.65, 17.95, "Yes! Eight runs. Zero reds."),
     (18.10, 20.00, "Which resort next?")]),
+  # blue2: de korte versie voor Shorts (promo-blue2.html): geen titelbeeld vooraf, het antwoord is het laatste beeld
+  "blue2": (16.6, [
+    (0.05, 1.95, "Lay twah valay, on blue runs only?"),
+    (2.00, 3.90, "Level: easy. No reds allowed."),
+    (4.10, 6.60, "Courchevel, to Val Thorens."),
+    (7.00, 9.40, "Green. Blue. Still no red."),
+    (9.80, 12.00, "Three valleys. Six lifts."),
+    (12.20, 13.60, "Almost there..."),
+    (13.85, 15.40, "Yes! Zero reds."),
+    (15.50, 16.60, "Which resort next?")]),
   # chat: promo-chat.html; een chat lees je, dus alleen de slotzin is gesproken. De plopjes staan op de tijden van MSGS.
   "chat": (22.5, [
     (19.85, 22.50, "Stop losing your friends. Ski pilot. It's free.")]),
@@ -170,6 +180,7 @@ SFX["blue"] = [("tick", 3.2), ("whoosh", 5.8), ("ding", 15.6), ("whoosh", 17.85)
 SFX["chat"] = [("pop", t) for t in (0.3, 1.4, 2.5, 3.6, 4.9, 6.3, 7.5, 8.7, 10.2, 11.4, 12.5, 13.8, 15.9, 17.3, 18.2)] + [("tick", 19.0), ("ding", 13.8), ("whoosh", 19.5)]
 SFX["sun"] = [("whoosh", 0.9), ("tick", 12.4), ("ding", 12.9), ("whoosh", 15.2)]
 SFX["arlberg"] = [("tick", 1.12), ("whoosh", 2.55), ("ding", 9.0), ("ding", 17.35), ("whoosh", 19.9)]
+SFX["blue2"] = [("tick", 1.6), ("whoosh", 3.5), ("ding", 13.8)]
 SFX["top5"] = [("whoosh", 1.9)] + [(k, 2.2 + i * 3.2 + d) for i in range(5) for k, d in (("tick", .25), ("tick", .65), ("thud", 1.1))] + [("ding", 16.1), ("ding", 18.2)]
 WANT = args[1:] or list(SCRIPTS)
 k = Kokoro(os.path.join(KDIR, "kokoro-v1.0.onnx"), os.path.join(KDIR, "voices-v1.0.bin"))
