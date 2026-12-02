@@ -26,7 +26,7 @@ const errors = [];
 p.on("pageerror", e => errors.push(e.message));
 await p.goto(`http://localhost:${PORT}/index.html`); await p.waitForTimeout(2000);
 
-const AREAS = [/Arlberg/, /Zermatt/, /Paradiski|Les Arcs/, "noord-amerika"];
+const AREAS = [/Arlberg/, /Zermatt/, /Paradiski|Les Arcs/, "noord-amerika", "azie"];
 let fails = 0, total = 0;
 for(const pick of AREAS){
   const res = await p.evaluate(async src => {
