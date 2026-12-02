@@ -2385,10 +2385,12 @@ function renderPicks(){
 
 // ================= SOS =================
 // Het nummer voor een ambulance of redding per land; waar niets staat geldt 112.
-const EMERGENCY = {US:"911", CA:"911", JP:"119", KR:"119", KP:"119", CN:"120", TW:"119", MN:"103", PK:"1122", NP:"102", IR:"115", IQ:"122", LB:"140", IL:"101",
-                   KG:"103", UZ:"103", TJ:"103"};
+// Nagelopen in december 2026 bij de reisadviezen van de Britse, Australische en Canadese overheid (zie docs/noodnummers.md).
+const EMERGENCY = {US:"911", CA:"911", JP:"119", KR:"119", KP:"119", CN:"120", TW:"119", MN:"103", PK:"115", NP:"102", IR:"115", IQ:"122", IL:"101", TJ:"103"};
 // landen buiten Europa waar 112 het gewone alarmnummer is: daar klopt "Europees alarmnummer" niet als uitleg
-const EM_112_LOCAL = new Set(["IN", "TR", "GE", "AM", "AZ", "CY", "KZ", "RU"]);
+const EM_112_LOCAL = new Set(["IN", "TR", "GE", "AM", "AZ", "CY", "KZ", "KG", "UZ", "LB", "RU"]);
+// landen waar naast 112 een eigen nummer voor de ambulance bestaat: dat komt als tweede knop in het SOS-scherm
+const AMBULANCE = {KZ:"103", KG:"103", UZ:"103", AZ:"103", AM:"103", LB:"140"};
 const RESCUE = {AT:["140","Alpine noodlijn (Bergrettung Österreich)"], CH:["1414","Rega, luchtreddingsdienst Zwitserland"],
                 LI:["1414","Rega, ook voor Liechtenstein"], IT:["118","Medische noodhulp Italië"]};
 let sosTimer = null;
@@ -2418,7 +2420,7 @@ function sosAlt(){
 function renderSos(){
   // land van de piste of lift waar je bent; anders het land van het skigebied
   const near = S.pos ? nearestPlace() : null;
-  const cc = near && near.d < 1000 ? near.cc : S.area?.row[2], loc = RESCUE[cc], em = EMERGENCY[cc] || "112";
+  const cc = near && near.d < 1000 ? near.cc : S.area?.row[2], loc = RESCUE[cc] || (AMBULANCE[cc] ? [AMBULANCE[cc], `${tr("Ambulance")} ${tr(COUNTRY[cc] || "")}`.trim()] : null), em = EMERGENCY[cc] || "112";
   $("sosMain").href = `tel:${em}`; $("sosMainNum").textContent = `Bel ${em}`;
   $("sosMainTxt").textContent = em === "112" && !EM_112_LOCAL.has(cc) ? "Europees alarmnummer, werkt in heel Europa" : `${tr("Alarmnummer")} ${tr(COUNTRY[cc] || "")}`.trim();
   $("sosLocal").hidden = !loc;
