@@ -6,8 +6,9 @@ ALPS = [(5.0,43.65),(6.6,43.6),(7.7,43.85),(8.25,44.1),(7.95,44.45),(7.35,44.9),
         (9.0,47.3),(8.3,47.12),(7.7,46.92),(7.0,46.7),(6.75,46.45),(6.45,46.2),(6.0,45.95),(5.75,45.6),
         (5.35,45.1),(5.2,44.5)]
 
+# Noord-Korea (KP) doet niet mee: er is geen betrouwbaar noodnummer voor bezoekers.
 # Azië: Oost-Azië, Centraal-Azië, Zuid-Azië, Iran, Turkije, de Kaukasus en het Midden-Oosten
-ASIA = {"JP","KR","KP","CN","TW","MN","IN","PK","NP","BT","AF","IR","IQ","TR","GE","AM","AZ","LB","IL","SY","CY","KZ","KG","UZ","TJ","TM"}
+ASIA = {"JP","KR","CN","TW","MN","IN","PK","NP","BT","AF","IR","IQ","TR","GE","AM","AZ","LB","IL","SY","CY","KZ","KG","UZ","TJ","TM"}
 
 def in_poly(x, y, poly):
     inside = False; j = len(poly) - 1

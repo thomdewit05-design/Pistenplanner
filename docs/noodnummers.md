@@ -28,6 +28,6 @@ van de Britse (gov.uk), Australische (smartraveller.gov.au) en Canadese (travel.
 | Oezbekistan | 112 | 103 | gov.uk | 112 sinds 2024; de oude nummers werken nog |
 | Tadzjikistan | 103 | | gov.uk | geen gebieden in de app |
 | Rusland | 112 | | gov.uk | |
-| Noord-Korea | 119 | | geen officiële bron | Canada: er is geen centraal noodnummer; bezoekers reizen altijd met een gids |
+| Noord-Korea | n.v.t. | | travel.gc.ca | niet in de app: er is geen centraal noodnummer voor bezoekers |
 | Verenigde Staten, Canada | 911 | | | |
 | Overige landen (Europa) | 112 | | | plus de bergreddingsnummers in `RESCUE` |
