@@ -1,6 +1,6 @@
 # Skipilot
 
-Routekaart en pistenavigatie voor 2.495 skigebieden in de Alpen, de Pyreneeën, Scandinavië, Noord-Amerika en Azië, met satellietkaart en GPS. In het Nederlands, Engels en Duits. Te installeren als app op je telefoon of computer.
+Routekaart en pistenavigatie voor 2.494 skigebieden in de Alpen, de Pyreneeën, Scandinavië, Noord-Amerika en Azië, met satellietkaart en GPS. In het Nederlands, Engels en Duits. Te installeren als app op je telefoon of computer.
 
 - Kies een skigebied, tik A en B aan op de kaart en zie welke liften en pistes je moet nemen.
 - Stel je niveau in (blauw, rood, zwart) en kies de snelste of de rustigste route.

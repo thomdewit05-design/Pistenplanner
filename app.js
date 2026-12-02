@@ -56,7 +56,7 @@ function animRemove(el, ms = 200){
 ["picker", "status", "group", "diary", "menu", "sos", "layerMenu", "today", "me"].forEach(id => animHidden($(id), id === "layerMenu" ? 160 : 220));
 const COUNTRY = {AT:"Oostenrijk", CH:"Zwitserland", FR:"Frankrijk", IT:"Italië", DE:"Duitsland", SI:"Slovenië", LI:"Liechtenstein", MC:"Monaco",
                  ES:"Spanje", AD:"Andorra", NO:"Noorwegen", SE:"Zweden", FI:"Finland", US:"Verenigde Staten", CA:"Canada",
-                 JP:"Japan", CN:"China", KR:"Zuid-Korea", KP:"Noord-Korea", TW:"Taiwan", MN:"Mongolië", IN:"India", PK:"Pakistan", NP:"Nepal", IR:"Iran", IQ:"Irak",
+                 JP:"Japan", CN:"China", KR:"Zuid-Korea", TW:"Taiwan", MN:"Mongolië", IN:"India", PK:"Pakistan", NP:"Nepal", IR:"Iran", IQ:"Irak",
                  TR:"Turkije", GE:"Georgië", AM:"Armenië", AZ:"Azerbeidzjan", LB:"Libanon", IL:"Israël", CY:"Cyprus", KZ:"Kazachstan", KG:"Kirgizië", UZ:"Oezbekistan",
                  TJ:"Tadzjikistan", RU:"Rusland"};
 const REGIONS = [["alpen","Alpen"], ["pyreneeen","Pyreneeën"], ["scandinavie","Scandinavië"], ["noord-amerika","Noord-Amerika"], ["azie","Azië"]];
@@ -258,7 +258,7 @@ function applyBase(){
 // ================= gebieden =================
 const shards = {};
 // versie van de kaartdata: verhogen na het opnieuw bouwen van data/, zodat telefoons de nieuwe bestanden ophalen
-const DATA_V = "d5";
+const DATA_V = "d6";
 // ================= kilometers: opgave van het gebied naast onze meting =================
 // De kilometers in data/index.json zijn gemeten langs de pistes op de kaart. Skigebieden geven zelf vaak een hoger getal op
 // (ze tellen de breedte van pistes mee, of skiroutes). Waar we de opgave van het gebied konden bevestigen, tonen we beide, elk met zijn naam.
@@ -2386,7 +2386,7 @@ function renderPicks(){
 // ================= SOS =================
 // Het nummer voor een ambulance of redding per land; waar niets staat geldt 112.
 // Nagelopen in december 2026 bij de reisadviezen van de Britse, Australische en Canadese overheid (zie docs/noodnummers.md).
-const EMERGENCY = {US:"911", CA:"911", JP:"119", KR:"119", KP:"119", CN:"120", TW:"119", MN:"103", PK:"115", NP:"102", IR:"115", IQ:"122", IL:"101", TJ:"103"};
+const EMERGENCY = {US:"911", CA:"911", JP:"119", KR:"119", CN:"120", TW:"119", MN:"103", PK:"115", NP:"102", IR:"115", IQ:"122", IL:"101", TJ:"103"};
 // landen buiten Europa waar 112 het gewone alarmnummer is: daar klopt "Europees alarmnummer" niet als uitleg
 const EM_112_LOCAL = new Set(["IN", "TR", "GE", "AM", "AZ", "CY", "KZ", "KG", "UZ", "LB", "RU"]);
 // landen waar naast 112 een eigen nummer voor de ambulance bestaat: dat komt als tweede knop in het SOS-scherm
@@ -3973,7 +3973,7 @@ function sunPos(ms, lat, lon){
 }
 // tijdzone van het skigebied (de zon hangt af van de klok daar, niet van die op je telefoon thuis)
 // Bij benadering, uit land en lengtegraad: goed genoeg voor "welke dag en welk uur is het daar", niet tot op de staatsgrens.
-const TZ_CC = {JP:"Asia/Tokyo", KR:"Asia/Seoul", KP:"Asia/Pyongyang", CN:"Asia/Shanghai", TW:"Asia/Taipei", MN:"Asia/Ulaanbaatar", IN:"Asia/Kolkata", PK:"Asia/Karachi",
+const TZ_CC = {JP:"Asia/Tokyo", KR:"Asia/Seoul", CN:"Asia/Shanghai", TW:"Asia/Taipei", MN:"Asia/Ulaanbaatar", IN:"Asia/Kolkata", PK:"Asia/Karachi",
   NP:"Asia/Kathmandu", IR:"Asia/Tehran", IQ:"Asia/Baghdad", TR:"Europe/Istanbul", GE:"Asia/Tbilisi", AM:"Asia/Yerevan", AZ:"Asia/Baku", LB:"Asia/Beirut", IL:"Asia/Jerusalem",
   CY:"Asia/Nicosia", KG:"Asia/Bishkek", UZ:"Asia/Tashkent", TJ:"Asia/Dushanbe"};
 function tzOf(cc, lon = 10){
@@ -5755,7 +5755,7 @@ function renderPlan(){
     + (t && dayDiff(t.to) >= 0 ? tripCard().replace('class="trip-card dc"', 'class="trip-card dc big"') : `<button type="button" class="trip-add dc big" id="tripOpen">${I("calendar")}<span><b>${tr("Plan je skivakantie")}</b><small>${tr("Aftellen, weer, paklijst en route")}</small></span>${I("chev")}</button>`)
     + `<div class="plan-grid">
         ${tile("plCompare", "swap", "Vergelijken", "Gebieden naast elkaar", "linear-gradient(135deg,#1F9D57,#0F8B8D)")}
-        ${tile("plArea", "search", "Skigebied kiezen", A ? A.row[1] : "2495 gebieden", "linear-gradient(135deg,#5E6E80,#2B3A4B)")}
+        ${tile("plArea", "search", "Skigebied kiezen", A ? A.row[1] : "2494 gebieden", "linear-gradient(135deg,#5E6E80,#2B3A4B)")}
         ${tile("plOffline", "down", "Offline", "Gebied op je telefoon", "linear-gradient(135deg,#0F4C86,#2B7FC4)")}
       </div>`
     + (() => { const l = downloadedList(), tot = l.reduce((t, d) => t + (d.b || 0), 0);
