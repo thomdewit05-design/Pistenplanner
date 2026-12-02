@@ -1280,7 +1280,7 @@ function selectOnMap(edges, latlng, pop){
   }
   const ll = Array.isArray(latlng) ? latlng : [latlng.lat, latlng.lng];
   L.marker(ll, {interactive:false, keyboard:false, zIndexOffset:900, icon:L.divIcon({className:"", iconSize:[22, 22], iconAnchor:[11, 11], html:'<div class="sel-dot"></div>'})}).addTo(selLayer);
-  M3.select?.(lines, ll);
+  M3.select?.(lines, ll, edges);
   if(lines.length && !calm()){
     // de rest van de kaart dimt even, zodat je ziet wat je gekozen hebt
     document.body.classList.remove("sel-flash"); void document.body.offsetWidth; document.body.classList.add("sel-flash");
