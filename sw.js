@@ -1,11 +1,11 @@
 // Service worker: app en kaartdata offline beschikbaar, satelliettegels die je bekeken hebt ook.
-const VERSION = "v132";
+const VERSION = "v133";
 // De pistedata van gedownloade gebieden staat in een eigen opslag met een vaste naam: een update van de app wist ze niet.
-// (Nieuwe kaartgegevens krijgen een ander adres, ?d5 in plaats van ?d4, en komen er dus vanzelf naast.)
+// (Nieuwe kaartgegevens krijgen een ander adres, ?d6 in plaats van ?d5, en komen er dus vanzelf naast.)
 const SHELL = `shell-${VERSION}`, DATA = "data-1", TILES = "tiles-v1";
 const V = VERSION.slice(1);   // hetzelfde nummer als ?v= in index.html, zodat de startbestanden precies de bestanden zijn die de pagina vraagt
 const SHELL_FILES = ["./", "index.html", `app.css?v=${V}`, `app.js?v=${V}`, `i18n.js?v=${V}`, "manifest.webmanifest", `config.js?v=${V}`, `ads.js?v=${V}`, `map3d.js?v=${V}`, `terrain.js?v=${V}`, "icons/winter.png", "privacy.html", "voorwaarden.html",
-  "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "vendor/fonts.css", "vendor/qrcode.js", "icons/logo.svg", "icons/icon-192.png", "icons/icon-512.png", "data/index.json?d4"];
+  "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "vendor/fonts.css", "vendor/qrcode.js", "icons/logo.svg", "icons/icon-192.png", "icons/icon-512.png", "data/index.json?d5"];
 const TILE_HOSTS = ["server.arcgisonline.com", "tile.opentopomap.org", "tile.openstreetmap.org"];
 const MAX_TILES = 4000;
 
