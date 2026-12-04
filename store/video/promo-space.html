@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skipilot: from space to piste</title>
+<!-- "From space to piste": 1080×1920, 16 s. Eén doorlopende zoom op de echte kaart van de app, van de hele wereld (een stip per
+     skigebied) naar één piste. Opbouw hook – voortgang – climax: de vraag staat vanaf het eerste beeld in beeld, een teller laat zien
+     hoeveel gebieden er nog in beeld zijn, en het antwoord (het echte menu van de piste) is het laatste beeld, met het logo erin.
+     Beelden en cijfers: node tools/promo-zoom.mjs → clips/en/space, shots/en/space-end.png, shots/en/space.json.
+     Geluid: tools/promo-voice.py space. Maken: PAGE=promo-space FPS=60 node tools/promo-video.mjs en -->
+<link rel="stylesheet" href="../../vendor/fonts.css">
+<style>
+  html,body{margin:0;background:#000;overflow:hidden}
+  #stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:0 0;font-family:'Barlow',system-ui,sans-serif;color:#fff;background:#0A1420}
+  .abs{position:absolute;left:0;top:0;will-change:transform,opacity}
+  #plate{width:1080px;height:1920px;transform-origin:50% 38%;transform:scale(1.13)}
+  #plate img{position:absolute;left:0;top:0;width:1080px;height:1920px}
+  #endimg{width:1080px;height:1920px;object-fit:cover;transform-origin:50% 38%;transform:scale(1.13);opacity:0}
+  #shade{width:1080px;height:1920px;background:linear-gradient(180deg,rgba(9,17,27,.9) 0%,rgba(9,17,27,.55) 20%,rgba(9,17,27,0) 36%,rgba(9,17,27,0) 62%,rgba(9,17,27,.6) 80%,rgba(9,17,27,.92) 100%)}
+  #hook{left:0;top:150px;width:1080px;text-align:center}
+  #hook span{display:inline-block;padding:14px 36px 18px;border-radius:44px;background:#FFC400;color:#0F1C2B;font-weight:700;font-size:50px}
+  #count{left:0;top:270px;width:1080px;text-align:center}
+  #count b{display:block;font-weight:700;font-size:210px;line-height:1;letter-spacing:-7px;font-variant-numeric:tabular-nums;text-shadow:0 8px 40px rgba(0,0,0,.6)}
+  #count span{display:block;margin-top:-4px;font-weight:600;font-size:46px;letter-spacing:1px;color:#C9DBEC}
+  #where{left:0;top:1270px;width:1080px;text-align:center;opacity:0}
+  #where span{display:inline-block;padding:16px 42px 20px;border-radius:50px;background:rgba(9,17,27,.88);box-shadow:0 0 0 3px rgba(255,255,255,.18) inset;font-weight:700;font-size:64px}
+  #ans{left:0;top:230px;width:1080px;text-align:center;opacity:0}
+  #ans b{display:block;font-weight:700;font-size:150px;line-height:1;letter-spacing:-5px;text-shadow:0 8px 40px rgba(0,0,0,.6)}
+  #ans span{display:inline-block;margin-top:22px;padding:12px 34px 16px;border-radius:40px;background:#D22E2E;font-weight:700;font-size:52px}
+  #foot{left:90px;top:1330px;width:900px;padding:26px 34px;box-sizing:border-box;border-radius:44px;background:#fff;color:#0F1C2B;display:flex;align-items:center;gap:24px;font-weight:700;font-size:46px;box-shadow:0 30px 80px rgba(0,0,0,.5);opacity:0}
+  #foot img{width:92px;height:92px;border-radius:22px} #foot em{font-style:normal;color:#1F7FD6;margin-left:auto;font-size:42px}
+  #sub{left:0;top:1480px;width:1080px;text-align:center;opacity:0}
+  #sub span{display:inline-block;max-width:900px;padding:12px 30px 16px;border-radius:24px;background:rgba(9,17,27,.88);font-weight:700;font-size:48px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="plate" class="abs"><img id="p0" alt=""><img id="p1" alt=""></div>
+  <img id="endimg" class="abs" src="shots/en/space-end.png" alt="">
+  <div id="shade" class="abs"></div>
+  <div id="hook" class="abs"><span></span></div>
+  <div id="count" class="abs"><b></b><span>ski areas in view</span></div>
+  <div id="where" class="abs"><span></span></div>
+  <div id="ans" class="abs"><b></b><span></span></div>
+  <div id="foot" class="abs"><img src="../../icons/icon-512.png" alt="">Skipilot · Free<em>Where next? 👇</em></div>
+  <div id="sub" class="abs"><span></span></div>
+</div>
+<script src="kit.js"></script>
+<script>
+const DUR = 16, ZT = 12.2, END = 12.4; let D = null;
+// waar we zijn, afgeleid van het zoomniveau (het doel is een gebied in de Zwitserse Alpen; pas bij de landing komt de naam)
+const WHERE = [[0, "The world 🌍"], [3, "Europe"], [5.5, "The Alps"], [8, "Switzerland 🇨🇭"], [10.5, "Getting close…"]];
+// ondertitels: dezelfde zinnen en tijden als de stem (tools/promo-voice.py space)
+const SUBS = [[.05, 2.5, "2,494 ski areas. Where do we land?"], [2.9, 4.5, "Europe."], [4.8, 6.0, "The Alps."], [6.2, 7.7, "Switzerland."], [8.0, 10.2, "Getting close…"], [12.45, 14.6, "Zermatt! The Matterhorn run."], [14.7, 16, "Where next?"]];
+const FLAG = {CH:"🇨🇭", FR:"🇫🇷", AT:"🇦🇹", IT:"🇮🇹", JP:"🇯🇵", US:"🇺🇸", CA:"🇨🇦"}, COL = {r:["#D22E2E", "Red run"], s:["#121417", "Black run"], b:["#1E66CC", "Blue run"]};
+const load = (img, src) => { if(img.dataset.src !== src){ img.dataset.src = src; img.src = src; PENDING.push(img.decode().catch(() => { document.body.dataset.missing = (document.body.dataset.missing || "") + " " + src; })); } };
+function setup(d){ D = d; const T = d.target, short = T.area.split(/ - |,/)[0];
+  $("hook").querySelector("span").textContent = `${T.total.toLocaleString("en-US")} ski areas. Where do we land?`;
+  $("ans").querySelector("b").textContent = `${short} ${FLAG[T.cc] || ""}`; const c = COL[T.diff] || COL.r, s = $("ans").querySelector("span");
+  s.textContent = `${c[1]} · ${T.name} · ${(T.len / 1000).toFixed(1)} km`; s.style.background = c[0]; }
+function render(t){
+  if(!D) return;
+  const N = D.frames.length, pos = Math.min(N - 1.001, seg(t, 0, ZT) * (N - 1)), i = Math.floor(pos), f = pos - i, name = k => `clips/en/space/${String(k).padStart(4, "0")}.jpg`;
+  load($("p0"), name(i)); load($("p1"), name(Math.min(N - 1, i + 1))); $("p1").style.opacity = f;
+  const [z, n] = D.frames[Math.round(pos)], e = seg(t, END, END + .45);
+  $("endimg").style.opacity = e;
+  $("count").querySelector("b").textContent = Math.max(1, n).toLocaleString("en-US"); $("count").querySelector("span").textContent = n === 1 ? "ski area in view" : "ski areas in view";
+  $("count").style.opacity = 1 - seg(t, END - .1, END + .2); $("hook").style.opacity = 1 - seg(t, END - .1, END + .2); $("hook").style.transform = `scale(${lerp(1.08, 1, eo(seg(t, 0, .3)))})`;
+  let w = WHERE[0]; for(const x of WHERE) if(z >= x[0]) w = x; const W = $("where"); W.querySelector("span").textContent = w[1];
+  W.style.opacity = Math.min(seg(t, .4, .7), 1 - seg(t, END - .1, END + .2));
+  const A = $("ans"), au = seg(t, END + .1, END + .5); A.style.opacity = au; A.style.transform = `scale(${au > 0 ? lerp(.7, 1, back(au)) : .7})`;
+  const F = $("foot"), fu = seg(t, END + 1.1, END + 1.5); F.style.opacity = fu; F.style.transform = `translateY(${(1 - eo(fu)) * 40}px)`;
+  const sb = SUBS.find(x => t >= x[0] && t < x[1]), Sb = $("sub"); if(sb){ Sb.querySelector("span").textContent = sb[2]; Sb.style.opacity = Math.min(seg(t, sb[0], sb[0] + .1), 1 - seg(t, sb[1] - .1, sb[1])); } else Sb.style.opacity = 0;
+}
+fetch("shots/en/space.json").then(r => r.json()).then(d => { setup(d); boot(DUR, render); });
+</script>
+</body>
+</html>
