@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skipilot: chase the sun</title>
+<!-- "Chase the sun": 1080×1920, 18 s. De echte zon-en-schaduwlaag van de app als bewegend beeld (clips/en/sun, een beeld per 4 minuten
+     van 08:00 tot 17:00), daarna de dagroute zonder en met "Prefer sunny runs" (shots/en/sun-off.png, sun-on.png). Alle cijfers uit
+     shots/en/sun.json (node tools/promo-sun.mjs). Rustig, luxe ontwerp: grote cijfers, weinig tekst.
+     Geluid: tools/promo-voice.py sun. Maken: PAGE=promo-sun FPS=60 node tools/promo-video.mjs en -->
+<link rel="stylesheet" href="../../vendor/fonts.css">
+<style>
+  html,body{margin:0;background:#000;overflow:hidden}
+  #stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:0 0;font-family:'Barlow',system-ui,sans-serif;color:#fff;background:#0F1C2B}
+  .abs{position:absolute;left:0;top:0;will-change:transform,opacity}
+  .bg{width:1080px;height:1920px;transform-origin:44% 44%}
+  #warm{width:1080px;height:1920px;mix-blend-mode:soft-light}
+  #shade{width:1080px;height:1920px;background:linear-gradient(180deg,rgba(9,17,27,.95) 0%,rgba(9,17,27,.8) 22%,rgba(9,17,27,.22) 36%,rgba(9,17,27,.22) 52%,rgba(9,17,27,.82) 64%,rgba(9,17,27,.96) 100%)}
+  #hook{left:70px;top:330px;width:940px;text-align:center}
+  #hook h1{margin:0;font-weight:700;font-size:132px;line-height:.98;letter-spacing:-4px;text-shadow:0 8px 40px rgba(0,0,0,.5)}
+  #hook h1 em{font-style:normal;color:#9FD0FF}
+  #time{left:0;top:150px;width:1080px;text-align:center;font-weight:700;font-size:170px;line-height:1;letter-spacing:-5px;font-variant-numeric:tabular-nums;text-shadow:0 8px 40px rgba(0,0,0,.45)}
+  #arc{left:140px;top:365px;width:800px;height:120px}
+  #arc .line{position:absolute;left:0;top:59px;width:800px;height:3px;border-radius:2px;background:rgba(255,255,255,.35)}
+  #arc .tick{position:absolute;top:74px;width:120px;margin-left:-60px;text-align:center;font-weight:600;font-size:30px;color:rgba(255,255,255,.75)}
+  #sun{position:absolute;top:30px;width:60px;height:60px;margin-left:-30px;border-radius:50%;background:#FFC400;box-shadow:0 0 0 10px rgba(255,196,0,.25),0 0 50px rgba(255,196,0,.9)}
+  #pct{left:70px;top:1150px;width:940px}
+  #pct b{display:inline-block;font-weight:700;font-size:250px;line-height:.9;letter-spacing:-9px;font-variant-numeric:tabular-nums;color:#FFC400;text-shadow:0 8px 40px rgba(0,0,0,.5)}
+  #pct b small{font-size:120px;letter-spacing:-2px}
+  #pct span{display:block;margin-top:6px;font-weight:600;font-size:54px;letter-spacing:-.5px}
+  #leg{left:70px;top:1050px;display:flex;gap:16px}
+  #leg i{display:inline-block;padding:8px 24px 11px;border-radius:30px;font-style:normal;font-weight:700;font-size:34px}
+  #mid{left:70px;top:330px;width:940px;text-align:center}
+  #mid h2{margin:0;font-weight:700;font-size:112px;line-height:1;letter-spacing:-3.5px;text-shadow:0 8px 40px rgba(0,0,0,.5)}
+  #mid h2 em{font-style:normal;color:#FFC400}
+  #sw{left:160px;top:320px;width:760px;height:150px;border-radius:44px;background:#fff;color:#0F1C2B;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+  #sw span{position:absolute;left:44px;top:42px;font-weight:700;font-size:54px}
+  #sw i{position:absolute;right:36px;top:35px;width:136px;height:80px;border-radius:40px;background:#C9D3DE}
+  #sw u{position:absolute;left:6px;top:6px;width:68px;height:68px;border-radius:50%;background:#fff;box-shadow:0 4px 10px rgba(0,0,0,.25)}
+  #end{left:0;top:0;width:1080px;height:1920px;opacity:0;background:linear-gradient(180deg,#0F1C2B 0%,#7A4A12 60%,#FFB000 130%);text-align:center}
+  #end h2{margin:560px 60px 0;font-weight:700;font-size:170px;line-height:.94;letter-spacing:-6px}
+  #end h2 em{font-style:normal;color:#FFC400}
+  #end .app{margin-top:100px} #end img{width:140px;height:140px;border-radius:32px;vertical-align:middle}
+  #end .app b{font-size:100px;font-weight:700;letter-spacing:-2px;vertical-align:middle;margin-left:28px}
+  #end p{margin:24px 0 0;font-weight:600;font-size:50px;color:#FFE9B8}
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="clip" class="abs bg" alt=""><img id="off" class="abs bg" src="shots/en/sun-off.png" alt=""><img id="on" class="abs bg" src="shots/en/sun-on.png" alt="">
+  <div id="warm" class="abs"></div><div id="shade" class="abs"></div>
+  <div id="time" class="abs">08:00</div>
+  <div id="arc" class="abs"><div class="line"></div><div id="sun"></div><div class="tick" style="left:0">08:00</div><div class="tick" style="left:400px">12:30</div><div class="tick" style="left:800px">17:00</div></div>
+  <div id="leg" class="abs"><i style="background:#FFB800;color:#0F1C2B">☀ sun</i><i style="background:#3B3F6B">shade</i></div>
+  <div id="pct" class="abs"><b><span id="pn" style="display:inline;font:inherit;letter-spacing:inherit">0</span><small>%</small></b><span id="pl">of the runs in the sun</span></div>
+  <div id="hook" class="abs"><h1>Skiing in the <em>shade</em> all day?</h1></div>
+  <div id="mid" class="abs"><h2></h2></div>
+  <div id="sw" class="abs"><span>Prefer sunny runs</span><i><u></u></i></div>
+  <div id="end" class="abs"><h2>Chase<br>the <em>sun.</em></h2><div class="app"><img src="../../icons/icon-512.png" alt=""><b>Skipilot</b></div><p>Free on the App Store</p></div>
+</div>
+<script src="kit.js"></script>
+<script>
+const DUR = 18, T = {lapse0:1.0, lapse1:9.2, mid:9.4, cmp:11.0, flip:12.4, end:15.4};
+let D = null;
+const hm = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(Math.floor(m % 60)).padStart(2, "0");
+function render(t){
+  if(!D) return;
+  const N = D.frames.length, u = eio(seg(t, T.lapse0, T.lapse1)), fi = Math.min(N - 1, Math.round(u * (N - 1))), [m, pct] = D.frames[fi], z = 1.42 + seg(t, 0, DUR) * .1;
+  clipFrame($("clip"), "sun", fi, N); for(const id of ["clip", "off", "on"]) $(id).style.transform = `scale(${z})`;
+  const cmp = seg(t, T.cmp - .3, T.cmp + .1), flip = seg(t, T.flip, T.flip + .5); $("off").style.opacity = cmp; $("on").style.opacity = flip;
+  // warm licht dat met de zon meeloopt: koel in de ochtend, goud rond de middag
+  const day = t < T.cmp ? Math.sin(Math.PI * u) : .6 + flip * .4; $("warm").style.background = `radial-gradient(90% 60% at ${20 + u * 60}% 30%,rgba(255,190,60,${.55 * day}),rgba(40,70,140,${.35 * (1 - day)}))`;
+  const hk = $("hook"); hk.style.opacity = 1 - seg(t, 2.1, 2.5); hk.querySelector("h1").style.transform = `scale(${pop(t, .05, .45) || .4})`;
+  const lo = Math.min(seg(t, 2.4, 2.9), 1 - seg(t, T.mid - .3, T.mid)); $("time").style.opacity = lo; $("arc").style.opacity = lo; $("leg").style.opacity = lo;
+  $("time").textContent = hm(m); $("sun").style.left = u * 800 + "px"; $("sun").style.top = 30 - Math.sin(Math.PI * u) * 46 + "px";
+  // het grote getal: eerst het aandeel pistes in de zon, daarna het aandeel van je route
+  const P = $("pct"), po = Math.min(seg(t, 2.6, 3.1), 1 - seg(t, T.mid - .3, T.mid)) + Math.min(seg(t, T.cmp, T.cmp + .4), 1 - seg(t, T.end - .2, T.end + .1)); P.style.opacity = Math.min(1, po);
+  if(t < T.cmp - .2){ $("pn").textContent = pct; $("pl").textContent = "of the runs in the sun"; }
+  else { $("pn").textContent = Math.round(lerp(D.off.share, D.on.share, eo(seg(t, T.flip + .1, T.flip + 1.1)))); $("pl").textContent = flip > .5 ? "of your day in the sun" : "of a normal day route in the sun"; }
+  const md = $("mid"), mo = Math.min(seg(t, T.mid, T.mid + .3), 1 - seg(t, T.cmp - .35, T.cmp - .05)); md.style.opacity = mo; md.querySelector("h2").innerHTML = "Skipilot knows where the <em>sun</em> is."; md.style.transform = `translateY(${(1 - eo(seg(t, T.mid, T.mid + .4))) * 30}px)`;
+  // de schakelaar
+  const sw = $("sw"), so = Math.min(seg(t, T.cmp + .1, T.cmp + .45), 1 - seg(t, T.end - .2, T.end + .1)); sw.style.opacity = so; sw.style.transform = `scale(${so > 0 ? lerp(.8, 1, back(seg(t, T.cmp + .1, T.cmp + .5))) : .8})`;
+  const k = eio(seg(t, T.flip - .05, T.flip + .25)); sw.querySelector("i").style.background = k > .5 ? "#30B35C" : "#C9D3DE"; sw.querySelector("u").style.transform = `translateX(${k * 56}px)`;
+  const en = $("end"); en.style.opacity = seg(t, T.end, T.end + .4); en.querySelector("h2").style.transform = `scale(${pop(t, T.end + .05, .5) || .4})`;
+  en.querySelector(".app").style.opacity = seg(t, T.end + .7, T.end + 1.0); en.querySelector("p").style.opacity = seg(t, T.end + .9, T.end + 1.2);
+}
+fetch("shots/en/sun.json").then(r => r.json()).then(d => { D = d; boot(DUR, render); });
+</script>
+</body>
+</html>
