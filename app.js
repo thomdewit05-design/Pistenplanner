@@ -55,8 +55,11 @@ function animRemove(el, ms = 200){
 
 ["picker", "status", "group", "diary", "menu", "sos", "layerMenu", "today", "me"].forEach(id => animHidden($(id), id === "layerMenu" ? 160 : 220));
 const COUNTRY = {AT:"Oostenrijk", CH:"Zwitserland", FR:"Frankrijk", IT:"Italië", DE:"Duitsland", SI:"Slovenië", LI:"Liechtenstein", MC:"Monaco",
-                 ES:"Spanje", AD:"Andorra", NO:"Noorwegen", SE:"Zweden", FI:"Finland", US:"Verenigde Staten", CA:"Canada"};
-const REGIONS = [["alpen","Alpen"], ["pyreneeen","Pyreneeën"], ["scandinavie","Scandinavië"], ["noord-amerika","Noord-Amerika"]];
+                 ES:"Spanje", AD:"Andorra", NO:"Noorwegen", SE:"Zweden", FI:"Finland", US:"Verenigde Staten", CA:"Canada",
+                 JP:"Japan", CN:"China", KR:"Zuid-Korea", TW:"Taiwan", MN:"Mongolië", IN:"India", PK:"Pakistan", NP:"Nepal", IR:"Iran", IQ:"Irak",
+                 TR:"Turkije", GE:"Georgië", AM:"Armenië", AZ:"Azerbeidzjan", LB:"Libanon", IL:"Israël", CY:"Cyprus", KZ:"Kazachstan", KG:"Kirgizië", UZ:"Oezbekistan",
+                 TJ:"Tadzjikistan", RU:"Rusland"};
+const REGIONS = [["alpen","Alpen"], ["pyreneeen","Pyreneeën"], ["scandinavie","Scandinavië"], ["noord-amerika","Noord-Amerika"], ["azie","Azië"]];
 const regionName = r => (REGIONS.find(x => x[0] === r) || [, "Alpen"])[1];
 const DIFF = {g:{nl:"groen",adj:"groene",lvl:1,spd:200,pen:1,col:"#22984A"}, b:{nl:"blauw",adj:"blauwe",lvl:1,spd:283,pen:1,col:"#1E66CC"},
               r:{nl:"rood",adj:"rode",lvl:2,spd:350,pen:1.8,col:"#D22E2E"}, s:{nl:"zwart",adj:"zwarte",lvl:3,spd:317,pen:3.5,col:"#121417"},
@@ -255,7 +258,7 @@ function applyBase(){
 // ================= gebieden =================
 const shards = {};
 // versie van de kaartdata: verhogen na het opnieuw bouwen van data/, zodat telefoons de nieuwe bestanden ophalen
-const DATA_V = "d4";
+const DATA_V = "d6";
 // ================= kilometers: opgave van het gebied naast onze meting =================
 // De kilometers in data/index.json zijn gemeten langs de pistes op de kaart. Skigebieden geven zelf vaak een hoger getal op
 // (ze tellen de breedte van pistes mee, of skiroutes). Waar we de opgave van het gebied konden bevestigen, tonen we beide, elk met zijn naam.
@@ -309,13 +312,13 @@ const flagOf = cc => /^[A-Z]{2}$/.test(cc || "") ? String.fromCodePoint(...[...c
 function areaRow(r, dist){
   return `<li><button type="button" class="area-main" data-id="${r[0]}" aria-current="${S.area?.id===areaKey(r[0])}">
       <span class="cc">${flagOf(r[2])}</span>
-      <span><span class="nm">${esc(r[1])}</span><span class="rg">${dist != null ? `${(dist/1000).toFixed(0)} km van je · ` : ""}${parentRow(r[0]) ? `${tr("deel van")} ${esc(parentRow(r[0])[1])}` : `${r[3] ? esc(r[3]) + " · " : ""}${r[7]} liften${r[10] ? ` · ${r[9]}–${r[10]} m` : ""}`}</span></span>
+      <span><span class="nm">${esc(r[1])}</span><span class="rg">${dist != null ? `${(dist/1000).toFixed(0)} km van je · ` : ""}${parentRow(r[0]) ? `${tr("deel van")} ${esc(parentRow(r[0])[1])}` : `${r[13] ? esc(r[13]) + " · " : r[3] ? esc(r[3]) + " · " : ""}${r[7]} liften${r[10] ? ` · ${r[9]}–${r[10]} m` : ""}`}</span></span>
       <span class="km">${officialKm(r) ? officialKm(r)[0] : r[6]}<small>${officialKm(r) ? tr("km opgave") : tr("km gemeten")}</small></span></button>
     <button type="button" class="fav${isFav(r[0]) ? " on" : ""}" data-fav="${r[0]}" aria-pressed="${isFav(r[0])}" aria-label="${isFav(r[0]) ? "Uit favorieten halen" : "Als favoriet bewaren"}: ${esc(r[1])}"><svg class="ic"><use href="#i-star"/></svg></button></li>`;
 }
 function renderAreas(){
   const q = norm(S.q.trim());
-  let rows = S.index.filter(r => (!S.cc || r[2]===S.cc) && (!S.region || (r[12] || "alpen") === S.region) && (!q || norm(r[1]+" "+r[3]).includes(q)));
+  let rows = S.index.filter(r => (!S.cc || r[2]===S.cc) && (!S.region || (r[12] || "alpen") === S.region) && (!q || norm(r[1]+" "+r[3]+" "+(r[13] || "")).includes(q)));   // r[13]: de naam in eigen schrift (Azië)
   const dist = r => S.pos ? meters(S.pos.lat, S.pos.lon, r[5], r[4]) : null;
   rows.sort(S.nearSort && S.pos ? (a,b) => dist(a)-dist(b) : (a,b) => b[6]-a[6]);
   const favRows = !q && !S.nearSort ? FAVS.map(id => S.index.find(r => r[0] === id)).filter(Boolean) : [];
@@ -1277,7 +1280,7 @@ function selectOnMap(edges, latlng, pop){
   }
   const ll = Array.isArray(latlng) ? latlng : [latlng.lat, latlng.lng];
   L.marker(ll, {interactive:false, keyboard:false, zIndexOffset:900, icon:L.divIcon({className:"", iconSize:[22, 22], iconAnchor:[11, 11], html:'<div class="sel-dot"></div>'})}).addTo(selLayer);
-  M3.select?.(lines, ll);
+  M3.select?.(lines, ll, edges);
   if(lines.length && !calm()){
     // de rest van de kaart dimt even, zodat je ziet wat je gekozen hebt
     document.body.classList.remove("sel-flash"); void document.body.offsetWidth; document.body.classList.add("sel-flash");
@@ -2381,7 +2384,13 @@ function renderPicks(){
 }
 
 // ================= SOS =================
-const EMERGENCY = {US:"911", CA:"911"};   // anders 112
+// Het nummer voor een ambulance of redding per land; waar niets staat geldt 112.
+// Nagelopen in december 2026 bij de reisadviezen van de Britse, Australische en Canadese overheid (zie docs/noodnummers.md).
+const EMERGENCY = {US:"911", CA:"911", JP:"119", KR:"119", CN:"120", TW:"119", MN:"103", PK:"115", NP:"102", IR:"115", IQ:"122", IL:"101", TJ:"103"};
+// landen buiten Europa waar 112 het gewone alarmnummer is: daar klopt "Europees alarmnummer" niet als uitleg
+const EM_112_LOCAL = new Set(["IN", "TR", "GE", "AM", "AZ", "CY", "KZ", "KG", "UZ", "LB", "RU"]);
+// landen waar naast 112 een eigen nummer voor de ambulance bestaat: dat komt als tweede knop in het SOS-scherm
+const AMBULANCE = {KZ:"103", KG:"103", UZ:"103", AZ:"103", AM:"103", LB:"140"};
 const RESCUE = {AT:["140","Alpine noodlijn (Bergrettung Österreich)"], CH:["1414","Rega, luchtreddingsdienst Zwitserland"],
                 LI:["1414","Rega, ook voor Liechtenstein"], IT:["118","Medische noodhulp Italië"]};
 let sosTimer = null;
@@ -2411,9 +2420,9 @@ function sosAlt(){
 function renderSos(){
   // land van de piste of lift waar je bent; anders het land van het skigebied
   const near = S.pos ? nearestPlace() : null;
-  const cc = near && near.d < 1000 ? near.cc : S.area?.row[2], loc = RESCUE[cc], em = EMERGENCY[cc] || "112";
+  const cc = near && near.d < 1000 ? near.cc : S.area?.row[2], loc = RESCUE[cc] || (AMBULANCE[cc] ? [AMBULANCE[cc], `${tr("Ambulance")} ${tr(COUNTRY[cc] || "")}`.trim()] : null), em = EMERGENCY[cc] || "112";
   $("sosMain").href = `tel:${em}`; $("sosMainNum").textContent = `Bel ${em}`;
-  $("sosMainTxt").textContent = em === "112" ? "Europees alarmnummer, werkt in heel Europa" : `Alarmnummer ${COUNTRY[cc] || ""}`.trim();
+  $("sosMainTxt").textContent = em === "112" && !EM_112_LOCAL.has(cc) ? "Europees alarmnummer, werkt in heel Europa" : `${tr("Alarmnummer")} ${tr(COUNTRY[cc] || "")}`.trim();
   $("sosLocal").hidden = !loc;
   if(loc){ $("sosLocal").href = `tel:${loc[0]}`; $("sosLocalNum").textContent = `Bel ${loc[0]}`; $("sosLocalTxt").textContent = loc[1]; }
   if(!S.pos){
@@ -3964,9 +3973,15 @@ function sunPos(ms, lat, lon){
 }
 // tijdzone van het skigebied (de zon hangt af van de klok daar, niet van die op je telefoon thuis)
 // Bij benadering, uit land en lengtegraad: goed genoeg voor "welke dag en welk uur is het daar", niet tot op de staatsgrens.
+const TZ_CC = {JP:"Asia/Tokyo", KR:"Asia/Seoul", CN:"Asia/Shanghai", TW:"Asia/Taipei", MN:"Asia/Ulaanbaatar", IN:"Asia/Kolkata", PK:"Asia/Karachi",
+  NP:"Asia/Kathmandu", IR:"Asia/Tehran", IQ:"Asia/Baghdad", TR:"Europe/Istanbul", GE:"Asia/Tbilisi", AM:"Asia/Yerevan", AZ:"Asia/Baku", LB:"Asia/Beirut", IL:"Asia/Jerusalem",
+  CY:"Asia/Nicosia", KG:"Asia/Bishkek", UZ:"Asia/Tashkent", TJ:"Asia/Dushanbe"};
 function tzOf(cc, lon = 10){
   if(cc === "US") return lon < -130 ? "America/Anchorage" : lon < -114 ? "America/Los_Angeles" : lon < -101 ? "America/Denver" : lon < -87 ? "America/Chicago" : "America/New_York";
   if(cc === "CA") return lon < -114 ? "America/Vancouver" : lon < -101 ? "America/Edmonton" : lon < -90 ? "America/Winnipeg" : lon < -68 ? "America/Toronto" : lon < -59 ? "America/Halifax" : "America/St_Johns";
+  if(cc === "RU") return lon < 67 ? "Asia/Yekaterinburg" : lon < 82 ? "Asia/Omsk" : lon < 98 ? "Asia/Krasnoyarsk" : lon < 113 ? "Asia/Irkutsk" : lon < 127 ? "Asia/Yakutsk" : lon < 141 ? "Asia/Vladivostok" : lon < 150 ? "Asia/Sakhalin" : "Asia/Kamchatka";
+  if(cc === "KZ") return lon < 56 ? "Asia/Aqtobe" : "Asia/Almaty";
+  if(TZ_CC[cc]) return TZ_CC[cc];
   return cc === "FI" ? "Europe/Helsinki" : "Europe/Paris";
 }
 function areaTz(row){ row ||= S.index.find(r => r[0] === S.area?.id); return tzOf(row?.[2], row?.[4] ?? 10); }
@@ -5740,7 +5755,7 @@ function renderPlan(){
     + (t && dayDiff(t.to) >= 0 ? tripCard().replace('class="trip-card dc"', 'class="trip-card dc big"') : `<button type="button" class="trip-add dc big" id="tripOpen">${I("calendar")}<span><b>${tr("Plan je skivakantie")}</b><small>${tr("Aftellen, weer, paklijst en route")}</small></span>${I("chev")}</button>`)
     + `<div class="plan-grid">
         ${tile("plCompare", "swap", "Vergelijken", "Gebieden naast elkaar", "linear-gradient(135deg,#1F9D57,#0F8B8D)")}
-        ${tile("plArea", "search", "Skigebied kiezen", A ? A.row[1] : "1883 gebieden", "linear-gradient(135deg,#5E6E80,#2B3A4B)")}
+        ${tile("plArea", "search", "Skigebied kiezen", A ? A.row[1] : "2494 gebieden", "linear-gradient(135deg,#5E6E80,#2B3A4B)")}
         ${tile("plOffline", "down", "Offline", "Gebied op je telefoon", "linear-gradient(135deg,#0F4C86,#2B7FC4)")}
       </div>`
     + (() => { const l = downloadedList(), tot = l.reduce((t, d) => t + (d.b || 0), 0);

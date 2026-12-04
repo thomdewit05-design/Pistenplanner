@@ -10,7 +10,7 @@ URL = "https://overpass-api.de/api/interpreter"
 STEP = 1.0   # tegels van 1 x 1 graad
 
 tiles = {}   # tegel -> regio (eerst de Alpen ophalen)
-ORDER = {"alpen":0, "pyreneeen":1, "scandinavie":2, "noord-amerika":3}
+ORDER = {"alpen":0, "pyreneeen":1, "scandinavie":2, "noord-amerika":3, "azie":4}
 with open(os.path.join(SRC, "ski_areas.geojson"), encoding="utf-8") as f:
     for line in f:
         line = line.strip().rstrip(",")

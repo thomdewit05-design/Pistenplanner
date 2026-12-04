@@ -1,11 +1,17 @@
 """Bouwt per skigebied een routeerbaar netwerk uit OpenSkiMap-data, plus hutten en restaurants uit OpenStreetMap.
-Gebruik: python tools/build.py <osm-dir> <out-dir>   (eerst tools/fetch_huts.py voor de hutten)"""
-import json, math, sys, os
+Gebruik: python tools/build.py <osm-dir> <out-dir>   (eerst tools/fetch_huts.py voor de hutten)
+
+Eén regio erbij zonder de rest opnieuw te bouwen: REGIONS=azie python tools/build.py <osm-dir> <out-dir>
+bouwt alleen die regio('s) en zet ze achter de bestaande gegevens in <out-dir>/data (eigen kaartbestanden, index aangevuld).
+De bestaande gebieden blijven dan precies zoals ze waren. <osm-dir> bevat ski_areas.geojson, runs.geojson en lifts.geojson
+van https://tiles.openskimap.org/geojson/ (en amenities.json van fetch_huts.py, als die er is)."""
+import json, math, re, sys, os
 from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from regions import region_of
 
-SRC, OUT = ("\\\\?\\" + os.path.abspath(p) for p in sys.argv[1:3])  # lange Windows-paden
+SRC, OUT = (("\\\\?\\" if os.name == "nt" else "") + os.path.abspath(p) for p in sys.argv[1:3])  # lange Windows-paden
+ONLY = set(filter(None, os.environ.get("REGIONS", "").split(",")))   # leeg = alles opnieuw bouwen
 os.makedirs(os.path.join(OUT, "data"), exist_ok=True)
 
 def features(path):
@@ -15,6 +21,25 @@ def features(path):
             if not (line.startswith('{"type":"Feature"') or line.startswith('{"properties"')): continue
             try: yield json.loads(line)
             except Exception: continue
+
+# ---- namen in Azië ----
+# OpenSkiMap geeft daar vaak meerdere schrijfwijzen achter elkaar ("野沢温泉スキー場, Nozawa Onsen"). De app toont de Latijnse
+# schrijfwijze als die er is (leesbaar en doorzoekbaar voor wie het schrift niet kent) en bewaart de naam in eigen schrift erbij.
+def is_latin(s):
+    letters = [c for c in s if c.isalpha()]
+    return bool(letters) and sum(ord(c) < 0x250 for c in letters) / len(letters) > .8
+def latin_name(name):
+    """(naam om te tonen, naam in eigen schrift of "")."""
+    name = name or ""
+    parts = [p.strip() for p in name.split(",") if p.strip()]
+    lat = [p for p in parts if is_latin(p)]; own = [p for p in parts if not is_latin(p)]
+    if not lat or not own:
+        m = re.match(r"^([^()]+?)\s*\(([^()]+)\)$", name)          # "Манжерок (Manzherok)"
+        if m and not is_latin(m.group(1)) and is_latin(m.group(2)): return m.group(2).strip(), m.group(1).strip()
+        return name, ""
+    # meerdere Latijnse schrijfwijzen: de eenvoudigste (meestal de Engelse) eerst
+    lat.sort(key=lambda p: sum(ord(c) > 127 for c in p))
+    return lat[0], own[0]
 
 # ---- skigebieden ----
 areas = {}
@@ -31,9 +56,10 @@ for ft in features(os.path.join(SRC, "ski_areas.geojson")):
     pl = (p.get("places") or [{}])[0] or {}
     cc = pl.get("iso3166_1Alpha2")
     reg = region_of(x, y, cc)
-    if not reg: continue
+    if not reg or (ONLY and reg not in ONLY): continue
     loc = (pl.get("localized") or {}).get("en") or {}
-    areas[p["id"]] = dict(id=p["id"], name=p["name"], cc=cc, region=loc.get("region") or "",
+    shown, native = latin_name(p["name"]) if reg == "azie" else (p["name"], "")
+    areas[p["id"]] = dict(id=p["id"], name=shown, native=native, cc=cc, region=loc.get("region") or "",
                           locality=loc.get("locality") or "", x=x, y=y, runs=[], lifts=[],
                           website=(p.get("websites") or [""])[0], reg=reg,
                           conv=p.get("runConvention") or ("north_america" if reg == "noord-amerika" else "europe"))
@@ -203,6 +229,8 @@ def simplify(pts, eps=6):
 
 DIFF = {"novice":"g","easy":"b","intermediate":"r","advanced":"s","expert":"s","freeride":"f","extreme":"f"}
 DIFF_NA = {"novice":"g","easy":"g","intermediate":"B","advanced":"s","expert":"x","freeride":"f","extreme":"f"}
+# Japan: groen = beginner, rood = gemiddeld, zwart = gevorderd (geen blauw)
+DIFF_JP = {"novice":"g","easy":"g","intermediate":"r","advanced":"s","expert":"s","freeride":"f","extreme":"f"}
 
 # ---- hutten en restaurants (uit fetch_huts.py) ----
 HUTS = defaultdict(list)   # (lon*20, lat*20) -> [lon, lat, soort, naam, hoogte]
@@ -241,7 +269,15 @@ def huts_for(nodes, edges, lon0, lat0):
                 out.append((h, ni))
     return out
 
-index = []; shard = []; shard_size = 0; shard_no = 0
+index = []; shard = []; shard_size = 0; shard_no = 0; kept = []
+if ONLY:   # alleen deze regio('s): de andere gebieden en hun kaartbestanden blijven staan, de nieuwe komen erachter
+    ip = os.path.join(OUT, "data", "index.json")
+    old = json.load(open(ip, encoding="utf-8")) if os.path.exists(ip) else []
+    kept = [r for r in old if (r[12] if len(r) > 12 and r[12] else "alpen") not in ONLY]
+    shard_no = max((r[8] for r in kept), default=-1) + 1
+    for f in os.listdir(os.path.join(OUT, "data")):      # kaartbestanden van een eerdere bouw van deze regio's opruimen
+        if f[:1] in "sh" and f[1:4].isdigit() and int(f[1:4]) >= shard_no: os.remove(os.path.join(OUT, "data", f))
+first_new = shard_no
 def flush():
     global shard, shard_size, shard_no
     if not shard: return
@@ -256,6 +292,7 @@ for a in sorted(areas.values(), key=lambda a: (a["reg"], a["cc"], a["y"], a["x"]
     if len(edges) < 3: continue
     names = []; nidx = {}
     def nm(s):
+        if s and a["reg"] == "azie": s = latin_name(s)[0]
         if not s: return -1
         if s not in nidx: nidx[s] = len(names); names.append(s)
         return nidx[s]
@@ -268,7 +305,7 @@ for a in sorted(areas.values(), key=lambda a: (a["reg"], a["cc"], a["y"], a["x"]
         ea, eb = nodes[e["a"]][2], nodes[e["b"]][2]
         drop = round(ea - eb) if ea is not None and eb is not None else 0
         if e["k"] == "r":
-            dmap = DIFF_NA if a["conv"] == "north_america" else DIFF
+            dmap = DIFF_NA if a["conv"] == "north_america" else DIFF_JP if a["conv"] == "japan" else DIFF
             out_e.append(["r", e["a"], e["b"], nm(r["name"]), r["ref"] or "", dmap.get(r["diff"], "u"), round(e["len"]), drop, g,
                           r["cc"] if r["cc"] != a["cc"] else "", r["flags"]])
         else:
@@ -287,8 +324,13 @@ for a in sorted(areas.values(), key=lambda a: (a["reg"], a["cc"], a["y"], a["x"]
     km = sum(e["len"] for e in edges if e["k"]=="r")/1000
     eles = [n[2] for n in nodes if n[2] is not None]
     index.append([a["id"], a["name"], a["cc"], a["region"], round(a["x"],4), round(a["y"],4),
-                  round(km), nl, shard_no, round(min(eles)) if eles else None, round(max(eles)) if eles else None, a["website"], a["reg"]])
+                  round(km), nl, shard_no, round(min(eles)) if eles else None, round(max(eles)) if eles else None, a["website"], a["reg"]]
+                 + ([a["native"]] if a.get("native") else []))   # 14e veld, alleen als die er is: de naam in eigen schrift
 flush()
+for n in range(first_new, shard_no):   # hutten komen later (tools/update_huts.py); de app verwacht bij elk kaartbestand een bestand
+    hp = os.path.join(OUT, "data", f"h{n:03d}.json")
+    if not os.path.exists(hp): open(hp, "w", encoding="utf-8").write("{}")
+index = kept + index
 with open(os.path.join(OUT, "data", "index.json"), "w", encoding="utf-8") as f:
     json.dump(index, f, separators=(",",":"), ensure_ascii=False)
 print("index", len(index), "shards", shard_no)

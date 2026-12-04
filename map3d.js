@@ -54,6 +54,7 @@ const M3 = (() => {
   // (lijnen met een vaste breedte in pixels); MapLibre zet de dieptetest aan, dus bergen ervoor bedekken de kabel.
   const aerial = e => e.t === "l" && !DRAG.has(e.kind) && e.kind !== "funicular";
   let cableGeo = null, cableBuilt = 0, cableMatrix = null, cableOrigin = [0, 0];
+  let selCables = new Set(), cableRepaint = false;   // aangetikte kabelbanen: de kabel zelf licht blauw op (niet de grond eronder)
   const CIRC = 40075016.686;
   const mx = lon => (lon + 180) / 360, my = lat => { const s = Math.sin(lat * Math.PI / 180); return .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
   const mz = (alt, lat) => alt / (CIRC * Math.cos(lat * Math.PI / 180));
@@ -140,14 +141,15 @@ const M3 = (() => {
     const navy = [1, 1, 1, .95], gold = [.557, .169, .902, 1];   // liften op je route: paars (#8E2BE6) met een witte rand, net als de route
     // liften op je route: net als de route op de grond geel met een donkere rand, maar dan langs de kabel
     const onRoute = new Set((S.path || []).filter(x => aerial(x.e)).map(x => x.e.i));
+    const blue = [.118, .533, 1, 1], halo = [.118, .533, 1, .38];   // aangetikt: #1E88FF met een zachte gloed, zoals de markering van een piste
     let half = 0;
     for(const pass of [0, 1]){ if(pass) half = v.length / FLOATS; for(const c of geo){
-      const r = onRoute.has(c.i);
+      const r = onRoute.has(c.i), sel = selCables.has(c.i);
       // masten: dunne donkere palen zonder witte rand (die maakte er vreemde pilaren van)
-      if(pass) for(const [a, b] of c.pylons) quad(a, b, 1.7, pole);
+      if(pass) for(const [a, b] of c.pylons) quad(a, b, sel ? 2.6 : 1.7, sel ? blue : pole);
       // kabel: slank, met een zachte witte rand zodat hij op sneeuw en satelliet zichtbaar blijft
       for(let k = 1; k < c.line.length; k++)
-        quad(c.line[k-1], c.line[k], r ? (pass ? 7.5 : 12) : (pass ? 1.8 : 3.6), r ? (pass ? gold : navy) : pass ? (c.closed ? grey : dark) : soft);
+        quad(c.line[k-1], c.line[k], sel ? (pass ? 6.5 : 15) : r ? (pass ? 7.5 : 12) : (pass ? 1.8 : 3.6), sel ? (pass ? blue : halo) : r ? (pass ? gold : navy) : pass ? (c.closed ? grey : dark) : soft);
     } }
     const out = new Float32Array(v); out.half = half; return out;
   }
@@ -197,7 +199,10 @@ const M3 = (() => {
       if(!cableGeo){
         cableGeo = buildCables(); cableBuilt = Date.now();
         const v = cableVerts(cableGeo); this.n = v.length / FLOATS; this.half = v.half;
-        g.bindBuffer(g.ARRAY_BUFFER, this.buf); g.bufferData(g.ARRAY_BUFFER, v, g.STATIC_DRAW);
+        g.bindBuffer(g.ARRAY_BUFFER, this.buf); g.bufferData(g.ARRAY_BUFFER, v, g.STATIC_DRAW); cableRepaint = false;
+      } else if(cableRepaint){   // alleen de kleuren en diktes opnieuw (een lift aangetikt of losgelaten); de kabels zelf blijven staan
+        const v = cableVerts(cableGeo); this.n = v.length / FLOATS; this.half = v.half;
+        g.bindBuffer(g.ARRAY_BUFFER, this.buf); g.bufferData(g.ARRAY_BUFFER, v, g.STATIC_DRAW); cableRepaint = false;
       }
       if(!this.n) return;
       const m = withOrigin(args.defaultProjectionData.mainMatrix); cableMatrix = m;
@@ -832,11 +837,16 @@ const M3 = (() => {
     window.pick3d?.(ev.lngLat.lat, ev.lngLat.lng, hit ? hit.properties.i : null, mpp);
   }
   // aangetikte piste of lift (lijnen [[lat, lon], …]) en de plek van de tik; null = niets
-  function select(lines, at){
+  // edges (optioneel): de nummers van die lijnen in S.area.edges. Een kabelbaan hangt in de lucht: daar licht de kabel zelf op,
+  // en komt er geen lijn op de grond eronder. Sleepliften en pistes liggen op de grond en houden hun lijn.
+  function select(lines, at, edges){
     if(!gl || !styled) return;
+    const air = new Set((lines && edges || []).filter(i => { const e = S.area?.edges[i]; return e && aerial(e); }));
+    if(air.size || selCables.size){ selCables = air; cableRepaint = true; gl.triggerRepaint(); }
+    if(lines && edges && air.size) lines = lines.filter((l, k) => !air.has(edges[k]));
     const f = [];
     if(lines) for(const l of lines) f.push({type:"Feature", properties:{}, geometry:{type:"LineString", coordinates:l.map(ll)}});
-    if(lines !== null && at) f.push({type:"Feature", properties:{}, geometry:{type:"Point", coordinates:[at[1], at[0]]}});
+    if(lines !== null && at && !air.size) f.push({type:"Feature", properties:{}, geometry:{type:"Point", coordinates:[at[1], at[0]]}});
     gl.getSource("sel")?.setData({type:"FeatureCollection", features:f});
   }
   function popup(latlng, div){
