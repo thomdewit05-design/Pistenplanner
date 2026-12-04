@@ -24,9 +24,9 @@
   #count span{display:block;margin-top:-4px;font-weight:600;font-size:46px;letter-spacing:1px;color:#C9DBEC}
   #where{left:0;top:1270px;width:1080px;text-align:center;opacity:0}
   #where span{display:inline-block;padding:16px 42px 20px;border-radius:50px;background:rgba(9,17,27,.88);box-shadow:0 0 0 3px rgba(255,255,255,.18) inset;font-weight:700;font-size:64px}
-  #ans{left:0;top:230px;width:1080px;text-align:center;opacity:0}
+  #ans{left:0;top:170px;width:1080px;text-align:center;opacity:0}
   #ans b{display:block;font-weight:700;font-size:150px;line-height:1;letter-spacing:-5px;text-shadow:0 8px 40px rgba(0,0,0,.6)}
-  #ans span{display:inline-block;margin-top:22px;padding:12px 34px 16px;border-radius:40px;background:#D22E2E;font-weight:700;font-size:52px}
+  #ans span{display:none;margin-top:22px;padding:12px 34px 16px;border-radius:40px;background:#D22E2E;font-weight:700;font-size:52px}
   #foot{left:90px;top:1330px;width:900px;padding:26px 34px;box-sizing:border-box;border-radius:44px;background:#fff;color:#0F1C2B;display:flex;align-items:center;gap:24px;font-weight:700;font-size:46px;box-shadow:0 30px 80px rgba(0,0,0,.5);opacity:0}
   #foot img{width:92px;height:92px;border-radius:22px} #foot em{font-style:normal;color:#1F7FD6;margin-left:auto;font-size:42px}
   #sub{left:0;top:1480px;width:1080px;text-align:center;opacity:0}
@@ -51,7 +51,7 @@ const DUR = 16, ZT = 12.2, END = 12.4; let D = null;
 // waar we zijn, afgeleid van het zoomniveau (het doel is een gebied in de Zwitserse Alpen; pas bij de landing komt de naam)
 const WHERE = [[0, "The world 🌍"], [3, "Europe"], [5.5, "The Alps"], [8, "Switzerland 🇨🇭"], [10.5, "Getting close…"]];
 // ondertitels: dezelfde zinnen en tijden als de stem (tools/promo-voice.py space)
-const SUBS = [[.05, 2.5, "2,494 ski areas. Where do we land?"], [2.9, 4.5, "Europe."], [4.8, 6.0, "The Alps."], [6.2, 7.7, "Switzerland."], [8.0, 10.2, "Getting close…"], [12.45, 14.6, "Zermatt! The Matterhorn run."], [14.7, 16, "Where next?"]];
+const SUBS = [[12.45, 14.6, "Zermatt! The Matterhorn run."], [14.7, 16, "Where next?"]];   // onderweg is het label ("Europe", "The Alps") zelf de ondertitel
 const FLAG = {CH:"🇨🇭", FR:"🇫🇷", AT:"🇦🇹", IT:"🇮🇹", JP:"🇯🇵", US:"🇺🇸", CA:"🇨🇦"}, COL = {r:["#D22E2E", "Red run"], s:["#121417", "Black run"], b:["#1E66CC", "Blue run"]};
 const load = (img, src) => { if(img.dataset.src !== src){ img.dataset.src = src; img.src = src; PENDING.push(img.decode().catch(() => { document.body.dataset.missing = (document.body.dataset.missing || "") + " " + src; })); } };
 function setup(d){ D = d; const T = d.target, short = T.area.split(/ - |,/)[0];
