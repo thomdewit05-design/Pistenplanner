@@ -135,6 +135,16 @@ SCRIPTS = {
     (12.70, 15.30, "Almost there..."),
     (15.65, 17.95, "Yes! Eight runs. Zero reds."),
     (18.10, 20.00, "Which resort next?")]),
+  # niseko: promo-niseko.html (zelfde tijdlijn als zermatt; naar Hanazono rond 7,8 s, terug rond 12,9 s)
+  "niseko": (22.0, [
+    (0.10, 2.60, "Can one tap plan a ski day in Japan?"),
+    (3.90, 6.40, "Eight thirty, in Niseko. Let's see."),
+    (6.55, 7.75, "First, Hirafu."),
+    (7.85, 10.20, "Then over to Hanazono."),
+    (10.40, 12.75, "Nineteen runs. Nineteen lifts."),
+    (12.95, 17.25, "And back, just in time for lunch."),
+    (17.35, 19.95, "Done by ten past one. Ramen time."),
+    (20.05, 22.00, "Which resort next? Comment below.")]),
   # space: promo-space.html (de zoom 0–12,2 s, de landing op 12,4 s)
   "space": (16.0, [
     (0.05, 2.50, "Two thousand four hundred ski areas. Where do we land?"),
@@ -191,6 +201,7 @@ SFX["sun"] = [("whoosh", 0.9), ("tick", 12.4), ("ding", 12.9), ("whoosh", 15.2)]
 SFX["arlberg"] = [("tick", 1.12), ("whoosh", 2.55), ("ding", 9.0), ("ding", 17.35), ("whoosh", 19.9)]
 SFX["blue2"] = [("tick", 1.6), ("whoosh", 3.5), ("ding", 13.8)]
 SFX["space"] = [("whoosh", 0.0), ("tick", 2.9), ("tick", 4.8), ("tick", 6.2), ("tick", 8.0), ("whoosh", 11.6), ("ding", 12.4)]
+SFX["niseko"] = [("tick", 1.12), ("whoosh", 2.55), ("ding", 7.8), ("ding", 17.35), ("whoosh", 19.9)]
 SFX["top5"] = [("whoosh", 1.9)] + [(k, 2.2 + i * 3.2 + d) for i in range(5) for k, d in (("tick", .25), ("tick", .65), ("thud", 1.1))] + [("ding", 16.1), ("ding", 18.2)]
 WANT = args[1:] or list(SCRIPTS)
 k = Kokoro(os.path.join(KDIR, "kokoro-v1.0.onnx"), os.path.join(KDIR, "voices-v1.0.bin"))
