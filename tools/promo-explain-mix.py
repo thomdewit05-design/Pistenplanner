@@ -96,7 +96,7 @@ v, vsr = sf.read(base + "-voice.wav"); v = v if v.ndim == 1 else v.mean(1); v = 
 w = int(.12 * SR); env = np.maximum.reduceat(np.pad(np.abs(v), (0, w)), np.arange(0, N, w)).repeat(w)[:N]; env = np.convolve(env, np.ones(int(.25 * SR)) / int(.25 * SR), "same")
 duck = 1 - .6 * np.minimum(1, env / .06); mix = (mus * duck[:, None] + fx) * .62 + v[:, None] * 1.0
 sf.write(base + "-mix.wav", mix.astype(np.float32), SR)
-LN = "loudnorm=I=-14:TP=-1.2:LRA=9"                   # eindmix op de norm voor sociale media
+LN = "loudnorm=I=-14:TP=-2.0:LRA=9"                   # eindmix op de norm voor sociale media
 run("-i", base + "-mix.wav", "-af", LN, "-ar", "44100", base + "-mix.mp3"); os.remove(base + "-mix.wav")
 if os.path.exists(base + ".mp4"):
     mux = lambda a, o: run("-i", base + ".mp4", "-i", a, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", o)
