@@ -144,25 +144,7 @@ def motion():
 # "explain" (store/video/promo-explain.html): de scènes komen uit explain-voice.js. Aanloop tijdens de opening, beat vanaf de dagroute,
 # bij de Watch valt de beat weg en hoor je alleen de tikken (direct na "Left." en "Right."), slotklap bij het merk.
 # Onder de stem gaat de muziek zachter (zie het eind van dit script).
-def explain():
-    S = {x["id"]: x for x in VO["scenes"]}; a0, a1 = S["route"]["a"], S["brand"]["a"]; wl = S["watch"]["lines"]
-    t = tt(a0); add(pad(CH[0][1], a0) * (t / a0) ** 2, 0, .2); add(lowpass(rng.standard_normal(len(t)), .1) * (t / a0) ** 3, 0, .28)
-    for x in VO["scenes"][1:]:
-        n = tt(.55); add((rng.standard_normal(len(n)) - lowpass(rng.standard_normal(len(n)), .2)) * np.sin(np.pi * n / .55) ** 2, x["a"] - .3, .1)   # zoef bij elke overgang
-    for b in range(int(round((a1 - a0) / BEAT))):
-        at = a0 + b * BEAT; sid = next(x["id"] for x in VO["scenes"] if x["a"] <= at < x["b"]); root, chord = CH[(b // 4) % 4]
-        watch = sid == "watch"; soft = sid in ("sos", "route"); full = not watch and sid != "route"
-        if b % 4 == 0: add(pad(chord, 2.0) * np.minimum(1, tt(2.0) / .2) * np.exp(-tt(2.0) / 1.6), at, .2 if watch else .13)
-        if watch: continue
-        add(kick(), at, .9 if full else .6)
-        if full and not soft and b % 2 == 1: add(clap(), at, .42)
-        add(hat(), at + BEAT / 2, .2); add(hat(), at, .1)
-        if full: add(bass(root - 12, BEAT * .95), at, .5)
-        if not soft:
-            for k in range(4): add(pluck(chord[(b + k) % 3] + (12 if (k % 2) ^ ((b // 8) % 2) else 0)), at + k * BEAT / 4, .15)
-    for o in LEFT: add(tap(), wl[1]["b"] + .1 + o, 1.0)
-    for o in RIGHT: add(tap(), wl[2]["b"] + .1 + o, 1.0)
-    d = DUR - a1; t = tt(d); add(pad(CH[0][1] + [69], d) * np.minimum(1, t / .03) * np.exp(-t / 1.0), a1, .42); add(kick(), a1, .95); add(bass(33, 2.0), a1, .6)
+def explain(): raise SystemExit("De uitlegvideo heeft een eigen mix: python3 tools/promo-explain-mix.py [short]")
 
 {"feel": feel, "brand": brand, "motion": motion, "explain": explain}.get(TRACK, trailer)()
 out = np.tanh(out * 1.15); out = out / np.max(np.abs(out)) * .9; out[-int(.05 * SR):] *= np.linspace(1, 0, int(.05 * SR))

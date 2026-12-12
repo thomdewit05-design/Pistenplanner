@@ -12,7 +12,7 @@ const req = createRequire(import.meta.url);
 const pw = await import("playwright").catch(() => req("playwright"));
 const { chromium } = pw.chromium ? pw : pw.default;
 const ROOT = new URL("..", import.meta.url).pathname, PORT = 8793, FPS = +process.env.FPS || 30;   // FPS=60 voor de hoofdfilm
-const PAGE = process.env.PAGE || "promo";   // PAGE=promo-tiktok voor de TikTok-versie
+const PAGE = process.env.PAGE || "promo"; const CUT = process.env.CUT || "";   // CUT=short: de korte versie (promo-explain, 15 s)   // PAGE=promo-tiktok voor de TikTok-versie
 const lang = process.argv[2] || "en", stills = process.argv[3] === "--stills" ? process.argv[4].split(",").map(Number) : null;
 const TYPES = {".html":"text/html", ".js":"text/javascript", ".css":"text/css", ".json":"application/json", ".svg":"image/svg+xml", ".png":"image/png", ".jpg":"image/jpeg", ".woff2":"font/woff2"};
 const server = createServer(async (rq, res) => {
@@ -22,7 +22,7 @@ const server = createServer(async (rq, res) => {
 const browser = await chromium.launch();
 const p = await (await browser.newContext({viewport:{width:1080, height:1920}, deviceScaleFactor:1})).newPage();
 p.on("pageerror", e => { console.log("fout in de pagina:", e.message); process.exitCode = 1; });
-await p.goto(`http://localhost:${PORT}/store/video/${PAGE}.html?l=${lang}`); await p.waitForFunction(() => document.body.dataset.ready === "1");
+await p.goto(`http://localhost:${PORT}/store/video/${PAGE}.html?l=${lang}${CUT ? "&cut=" + CUT : ""}`); await p.waitForFunction(() => document.body.dataset.ready === "1");
 const missing = await p.evaluate(() => document.body.dataset.missing || "");
 if(missing){ console.log("ontbrekende afbeeldingen:" + missing); await browser.close(); server.close(); process.exit(1); }
 const DUR = await p.evaluate(() => DUR);
@@ -35,7 +35,7 @@ if(stills){
   // BLUR=2: twee keer zoveel beelden vastleggen en per twee mengen tot FPS: echte bewegingsonscherpte (voor de merkfilm)
   const BLUR = Math.max(1, +process.env.BLUR || 1), CAP = FPS * BLUR, n = Math.round(DUR * CAP);
   for(let i = 0; i < n; i++){ await p.evaluate(t => seek(t), i / CAP); await p.screenshot({path:join(dir, `f${String(i).padStart(5, "0")}.jpg`), type:"jpeg", quality:95}); if(i % 150 === 0) console.log(`${i}/${n}`); }
-  const mp4 = join(ROOT, `store/video/skipilot-${PAGE}-${lang}.mp4`);
+  const mp4 = join(ROOT, `store/video/skipilot-${PAGE}${CUT === "short" ? "15" : ""}-${lang}.mp4`);
   const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(CAP), "-i", join(dir, "f%05d.jpg"), ...(BLUR > 1 ? ["-vf", `tmix=frames=${BLUR},fps=${FPS}`] : []), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", process.env.CRF || "18", "-preset", "slow", "-movflags", "+faststart", mp4], {stdio:"inherit"});
   await rm(dir, {recursive:true, force:true});
   if(r.status !== 0){ console.log("ffmpeg mislukt"); process.exitCode = 1; } else console.log(mp4);
