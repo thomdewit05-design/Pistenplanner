@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skipilot: de hele app in motion design</title>
+<!-- De hele app uitgelegd in motion design, zonder één schermafbeelding: alles is getekend (SVG, canvas, CSS). 1080×1920, 38 s, geen stem.
+     120 slagen per minuut; elke functie krijgt 3 s (zes slagen):
+       0  opening            2  dagroute in één tik     5  jouw niveau en voorkeuren     8  navigatie
+      11  de Watch tikt     14  3D                     17  zon op de piste              20  je groep
+      23  weer en laatste lift   26  SOS               29  je skidag in cijfers         32  alle skigebieden (echte plekken, motion-areas.js)
+      35  het merk
+     De tikpatronen zijn die van de Watch-app (Signal.pattern): links 0 / 0,16 / 0,61 / 0,77 s, rechts 0 / 0,16 / 0,32 s.
+     Muziek: tools/promo-music.py explain. Maken: PAGE=promo-explain FPS=60 BLUR=2 node tools/promo-video.mjs en -->
+<link rel="stylesheet" href="../../vendor/fonts.css">
+<style>
+  html,body{margin:0;background:#000;overflow:hidden}
+  #stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:0 0;font-family:'Barlow',system-ui,sans-serif;color:#fff;background:#070D15}
+  .abs{position:absolute;left:0;top:0;will-change:transform,opacity}
+  .full{width:1080px;height:1920px}
+  svg.full{overflow:visible}
+  #bg{background:radial-gradient(90% 60% at 50% 46%,#14335A 0%,#0B1929 55%,#070D15 100%)}
+  #grid{background-image:radial-gradient(rgba(255,255,255,.14) 1.6px,transparent 1.7px);background-size:54px 54px;-webkit-mask-image:radial-gradient(70% 55% at 50% 50%,#000 20%,transparent 100%);mask-image:radial-gradient(70% 55% at 50% 50%,#000 20%,transparent 100%)}
+  #segs{left:90px;top:150px;width:900px;display:flex;gap:8px} #segs i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden} #segs i u{display:block;height:100%;width:0;background:#FFC400}
+  #tag{left:90px;top:182px;font-weight:700;font-size:30px;letter-spacing:6px;text-transform:uppercase;color:#9FB6CC;white-space:nowrap} #tag em{font-style:normal;color:#FFC400}
+  #line{left:90px;top:236px;width:900px} #line b{display:block;font-weight:700;font-size:100px;line-height:1;letter-spacing:-3px} #line b em{font-style:normal;color:#FFC400}
+  .sc{opacity:0}
+  .pill{border-radius:60px;background:#fff;color:#0F1C2B;font-weight:700;font-size:44px;padding:22px 44px 26px;white-space:nowrap;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  .dark{background:#0F1C2B;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5),0 0 0 2px rgba(255,255,255,.12) inset}
+  .card{border-radius:44px;background:rgba(255,255,255,.97);color:#0F1C2B;box-shadow:0 30px 70px rgba(0,0,0,.45);box-sizing:border-box}
+  .lab{font-weight:600;font-size:34px;color:#55687A}
+  /* voorkeuren */
+  #lvl{left:90px;top:600px;width:900px;height:150px;padding:18px;display:flex} #lvl span{flex:1;text-align:center;font-weight:700;font-size:42px;line-height:114px;position:relative;z-index:1} #lvl span i{display:inline-block;width:26px;height:26px;border-radius:7px;margin-right:14px}
+  #lvlSel{position:absolute;left:18px;top:18px;width:288px;height:114px;border-radius:30px;background:#E4ECF5}
+  .row{left:90px;width:900px;height:150px;padding:0 44px;display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:46px}
+  .tog{width:132px;height:78px;border-radius:40px;background:#C9D3DE;position:relative} .tog i{position:absolute;left:7px;top:7px;width:64px;height:64px;border-radius:50%;background:#fff;box-shadow:0 4px 10px rgba(0,0,0,.3)}
+  /* navigatie */
+  #navCard{background:#0F1C2B;color:#fff;left:90px;top:600px;width:900px;height:230px;border-radius:50px;padding:0 50px;display:flex;align-items:center;gap:44px}
+  #navCard b{display:block;font-size:104px;line-height:1;letter-spacing:-3px;font-weight:700} #navCard span{display:block;font-size:38px;font-weight:600;color:#B9C8D8;margin-top:6px}
+  /* Watch */
+  #watch{left:340px;top:690px;width:400px;height:480px}
+  #watch .band{position:absolute;left:60px;width:280px;height:230px;background:linear-gradient(90deg,#1b2430,#2c3948 50%,#1b2430);border-radius:40px}
+  #watch .case{position:absolute;inset:0;border-radius:110px;background:linear-gradient(135deg,#D5DAE0 0%,#59616C 16%,#0b0f14 50%,#333A45 80%,#C2C9D2 100%);box-shadow:0 60px 120px rgba(0,0,0,.75)}
+  #watch .scr{position:absolute;left:24px;top:24px;right:24px;bottom:24px;border-radius:88px;background:linear-gradient(180deg,#2A8DE6,#1763B4);overflow:hidden}
+  #watch .crown{position:absolute;right:-22px;top:130px;width:26px;height:84px;border-radius:10px;background:linear-gradient(90deg,#59616C,#C2C9D2)}
+  #watch svg{position:absolute;left:76px;top:60px;width:200px;height:200px} #watch .scr b{position:absolute;left:0;top:290px;width:100%;text-align:center;font-weight:700;font-size:64px}
+  .ring{box-sizing:border-box;left:340px;top:690px;width:400px;height:480px;border-radius:116px;border:7px solid #FFC400;opacity:0}
+  #pat{left:0;top:1330px;width:1080px;text-align:center} #pat i{display:inline-block;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.2);margin:0 9px} #pat i.gap{background:none;width:36px}
+  #patL{left:0;top:1420px;width:1080px;text-align:center;font-weight:700;font-size:46px;letter-spacing:2px;color:#9FB6CC}
+  /* groep */
+  .av{left:-46px;top:-46px;width:92px;height:92px;border-radius:50%;border:7px solid #fff;box-sizing:border-box;color:#fff;font-weight:700;font-size:44px;line-height:76px;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  .av u{position:absolute;left:50%;top:86px;transform:translateX(-50%);text-decoration:none;background:#0F1C2B;border-radius:16px;padding:2px 16px 5px;font-size:30px;line-height:36px}
+  #bub{left:230px;top:1550px;border-radius:44px 44px 44px 10px;font-size:46px;padding:24px 40px 28px;transform-origin:0 100%}
+  .ok{width:74px;height:74px;border-radius:50%;background:#22B573;box-shadow:0 10px 26px rgba(0,0,0,.45)} .ok svg{width:74px;height:74px}
+  /* weer */
+  #tmp{left:90px;top:600px;width:520px;height:330px;padding:36px 44px;background:linear-gradient(160deg,#2A8DE6,#134F92);color:#fff} #tmp b{display:block;font-weight:700;font-size:190px;line-height:.9;letter-spacing:-8px} #tmp span{font-weight:600;font-size:38px;opacity:.85}
+  .mini{width:350px;height:155px;padding:22px 34px} .mini b{display:block;font-weight:700;font-size:68px;line-height:1;letter-spacing:-2px}
+  #last{left:90px;top:990px;width:900px;height:300px;padding:0 50px;display:flex;align-items:center;gap:46px;background:#FFF3C9} #last b{display:block;font-weight:700;font-size:74px;line-height:1.02;letter-spacing:-2px}
+  .snow{width:10px;height:10px;border-radius:50%;background:#fff}
+  /* SOS */
+  #sosB{left:390px;top:640px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FF6B5E,#E5281C);font-weight:700;font-size:112px;line-height:296px;text-align:center;letter-spacing:2px;box-shadow:0 30px 90px rgba(229,40,28,.6)}
+  .sring{left:390px;top:640px;width:300px;height:300px;border-radius:50%;border:6px solid #FF5446;box-sizing:border-box}
+  #sosC{left:90px;top:1060px;width:900px;padding:44px 54px 50px} #sosC b{display:block;font-weight:700;font-size:100px;line-height:1;letter-spacing:-2px;font-variant-numeric:tabular-nums} #sosC .call{float:right;margin-top:-8px;border-radius:50px;background:#E5281C;color:#fff;font-weight:700;font-size:56px;padding:20px 46px 24px}
+  /* cijfers */
+  .stat{left:90px;width:900px;display:flex;align-items:baseline;gap:26px;border-bottom:2px solid rgba(255,255,255,.14);padding-bottom:22px} .stat b{font-weight:700;font-size:170px;line-height:1;letter-spacing:-6px;font-variant-numeric:tabular-nums} .stat span{font-weight:600;font-size:44px;color:#9FB6CC}
+  /* wereld */
+  #cnt{left:0;top:1370px;width:1080px;text-align:center} #cnt b{display:block;font-weight:700;font-size:210px;line-height:1;letter-spacing:-8px;font-variant-numeric:tabular-nums;color:#FFC400} #cnt span{font-weight:600;font-size:46px;letter-spacing:8px;text-transform:uppercase;color:#9FB6CC}
+  /* merk */
+  #brand{text-align:center;opacity:0}
+  #brand img{position:absolute;left:390px;top:600px;width:300px;height:300px;border-radius:70px;box-shadow:0 40px 140px rgba(31,127,214,.6)}
+  #brand b{position:absolute;left:0;top:960px;width:1080px;font-weight:700;font-size:160px;letter-spacing:-5px}
+  #brand span{position:absolute;left:0;top:1156px;width:1080px;font-weight:600;font-size:44px;letter-spacing:8px;text-transform:uppercase;color:#9FB6CC}
+  #brand p{position:absolute;left:0;top:1290px;width:1080px;margin:0;display:flex;justify-content:center;gap:16px} #brand p i{font-style:normal;border-radius:40px;border:2px solid rgba(255,255,255,.3);padding:12px 28px 15px;font-weight:600;font-size:34px}
+  #veil{background:#070D15;opacity:0}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg" class="abs full"></div><div id="grid" class="abs full"></div>
+
+  <!-- opening: de bergkam -->
+  <svg id="open" class="abs full sc" viewBox="0 0 1080 1920">
+    <path id="rg2" pathLength="1" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" d="M-40 1390 L150 1190 L250 1260 L400 1060 L500 1150 L640 960 L760 1110 L850 1030 L1120 1330"/>
+    <path id="rg1" pathLength="1" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" d="M-40 1500 L120 1350 L210 1410 L380 1180 L470 1280 L620 860 L740 1160 L820 1090 L980 1340 L1120 1430"/>
+  </svg>
+
+  <!-- het pistenetwerk (dagroute, voorkeuren, groep) -->
+  <svg id="net" class="abs full sc" viewBox="0 0 1080 1920">
+    <defs><filter id="gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="10"/></filter></defs>
+    <g id="lifts" stroke="rgba(255,255,255,.55)" stroke-width="4" stroke-dasharray="4 14" stroke-linecap="round"><path d="M360 1480 L300 640"/><path d="M760 1460 L700 600"/><path d="M760 1460 L860 1000"/></g>
+    <g id="pistes" fill="none" stroke-width="12" stroke-linecap="round">
+      <path class="p" stroke="#3B8DF0" pathLength="1" d="M300 640 C240 760 150 900 200 1050"/>
+      <path class="p" id="pAC" stroke="#E5463C" pathLength="1" d="M300 640 C380 720 420 820 520 900"/>
+      <path class="p blk" stroke="#0A0E13" pathLength="1" d="M700 600 C640 700 620 800 520 900"/>
+      <path class="p" id="pBE" stroke="#3B8DF0" pathLength="1" d="M700 600 C800 700 900 860 860 1000"/>
+      <path class="p" stroke="#E5463C" pathLength="1" d="M200 1050 C180 1200 300 1340 360 1480"/>
+      <path class="p" id="pCV" stroke="#3B8DF0" pathLength="1" d="M520 900 C470 1060 440 1280 360 1480"/>
+      <path class="p" id="pCW" stroke="#E5463C" pathLength="1" d="M520 900 C600 1060 700 1280 760 1460"/>
+      <path class="p blk" stroke="#0A0E13" pathLength="1" d="M860 1000 C780 1040 640 1000 520 900"/>
+      <path class="p" stroke="#3B8DF0" pathLength="1" d="M860 1000 C900 1180 800 1340 760 1460"/>
+    </g>
+    <g id="rt"><path id="rtG" pathLength="1" fill="none" stroke="#FFC400" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" filter="url(#gl)" opacity=".7"/>
+    <path id="rtL" pathLength="1" fill="none" stroke="#FFC400" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" d="M360 1480 L300 640 C380 720 420 820 520 900 C600 1060 700 1280 760 1460 L700 600 C800 700 900 860 860 1000 C900 1180 800 1340 760 1460"/></g>
+    <g id="nodes" fill="#fff"><circle cx="300" cy="640" r="13"/><circle cx="700" cy="600" r="13"/><circle cx="520" cy="900" r="11"/><circle cx="200" cy="1050" r="11"/><circle cx="860" cy="1000" r="11"/><circle cx="360" cy="1480" r="13"/><circle cx="760" cy="1460" r="13"/></g>
+  </svg>
+
+  <!-- 1 dagroute -->
+  <div id="s0" class="abs full sc">
+    <div id="tapR" class="abs" style="left:540px;top:1612px;width:0;height:0"><i style="position:absolute;left:-70px;top:-70px;width:140px;height:140px;border-radius:50%;border:6px solid #FFC400;box-sizing:border-box"></i></div>
+    <div id="dayBtn" class="abs pill dark" style="left:268px;top:1560px">☀ Today's day route</div>
+    <div id="chips" class="abs" style="left:0;top:1560px;width:1080px;display:flex;justify-content:center;gap:18px"><div class="pill" id="ch0"></div><div class="pill" id="ch1"></div><div class="pill" id="ch2"></div></div>
+  </div>
+
+  <!-- 2 voorkeuren -->
+  <div id="s1" class="abs full sc">
+    <div id="lvl" class="abs card"><div id="lvlSel"></div><span><i style="background:#3B8DF0"></i>Easy</span><span><i style="background:#E5463C"></i>Intermediate</span><span><i style="background:#0A0E13"></i>Difficult</span></div>
+    <div class="abs card row" style="top:800px">Avoid mogul runs<div class="tog"><i></i></div></div>
+    <div class="abs card row" style="top:980px">Avoid T-bars and drag lifts<div class="tog"><i></i></div></div>
+    <div class="abs card row" style="top:1160px">Prefer sunny runs<div class="tog"><i></i></div></div>
+    <div class="abs card row" style="top:1340px">Skis or snowboard<div style="font-size:40px;color:#1F7FD6">Snowboard</div></div>
+  </div>
+
+  <!-- 3 navigatie -->
+  <div id="s2" class="abs full sc">
+    <svg class="abs full" viewBox="0 0 1080 1920"><defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".25" stop-color="#DCE8F5" stop-opacity=".9"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+      <polygon points="500,880 580,880 1000,1700 80,1700" fill="url(#pg)"/>
+      <polygon points="532,880 548,880 580,1700 500,1700" fill="#FFC400"/>
+      <g id="trees"></g>
+      <g transform="translate(540 1560)"><circle r="74" fill="rgba(31,127,214,.25)"/><path d="M0 -52 L40 40 L0 20 L-40 40 Z" fill="#1F7FD6" stroke="#fff" stroke-width="8" stroke-linejoin="round"/></g>
+    </svg>
+    <div id="navCard" class="abs card dark"><svg width="150" height="150" viewBox="0 0 110 110" fill="none" stroke="#FFC400" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M28 96 V56 a22 22 0 0 1 22 -22 H84"/><path d="M66 14 L86 34 L66 54"/></svg><div><b id="navM"></b><span>Keep right onto run 12</span></div></div>
+    <div class="abs pill" id="navArr" style="left:90px;top:1610px;font-size:38px;padding:16px 32px 19px">Arrival <b>16:31</b></div>
+  </div>
+
+  <!-- 4 de Watch -->
+  <div id="s3" class="abs full sc">
+    <div id="rings"></div>
+    <div id="watch" class="abs"><div class="band" style="top:-170px"></div><div class="band" style="bottom:-170px"></div><div class="crown"></div><div class="case"></div>
+      <div class="scr"><svg viewBox="0 0 200 200" fill="none" stroke="#FFC400" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"><g id="wArr"><path d="M170 150 V105 a40 40 0 0 0 -40 -40 H40"/><path d="M82 22 L38 65 L82 108"/></g></svg><b id="wTxt">Left</b></div></div>
+    <div id="pat" class="abs"></div><div id="patL" class="abs"></div>
+  </div>
+
+  <!-- 5 en 6: de berg in 3D, en de zon -->
+  <canvas id="ter" class="abs sc" width="1080" height="1100" style="top:520px"></canvas>
+  <div id="s5" class="abs full sc">
+    <div id="sun" class="abs" style="left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;background:#FFC400;box-shadow:0 0 0 26px rgba(255,196,0,.22),0 0 120px 40px rgba(255,196,0,.45)"></div>
+    <div id="clock" class="abs pill" style="left:90px;top:1560px;font-variant-numeric:tabular-nums"></div>
+    <div id="sunny" class="abs pill dark" style="left:330px;top:1560px"><span style="color:#FFC400">●</span> In the sun now</div>
+  </div>
+  <div id="s4" class="abs full sc"><div class="abs pill dark" style="left:90px;top:1560px">▶ 3D flight of your route</div></div>
+
+  <!-- 7 de groep -->
+  <div id="s6" class="abs full sc">
+    <div class="abs av" id="av0" style="background:#E0457B">E<u>Emma</u></div><div class="abs av" id="av1" style="background:#F08A24">M<u>Mia</u></div><div class="abs av" id="av2" style="background:#18A7B5">N<u>Noah</u></div>
+    <div class="abs av" id="av3" style="background:#1F7FD6">Y<u>You</u></div>
+    <div id="bub" class="abs pill">Lunch at 12:30?</div>
+    <div class="abs ok" id="ok0"><svg viewBox="0 0 74 74" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 38 L33 50 L54 26"/></svg></div>
+    <div class="abs ok" id="ok1"><svg viewBox="0 0 74 74" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 38 L33 50 L54 26"/></svg></div>
+    <div class="abs ok" id="ok2"><svg viewBox="0 0 74 74" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 38 L33 50 L54 26"/></svg></div>
+  </div>
+
+  <!-- 8 weer en laatste lift -->
+  <div id="s7" class="abs full sc">
+    <div id="snowBox"></div>
+    <div id="tmp" class="abs card"><b id="tmpB"></b><span>at the top · light snow</span></div>
+    <div class="abs card mini" id="m0" style="left:640px;top:600px"><b id="snB"></b><span class="lab">fresh snow, 24 h</span></div>
+    <div class="abs card mini" id="m1" style="left:640px;top:775px"><b id="wdB"></b><span class="lab">wind at the top</span></div>
+    <div id="last" class="abs card"><svg width="200" height="200" viewBox="0 0 200 200"><circle cx="100" cy="100" r="82" fill="none" stroke="rgba(15,28,43,.12)" stroke-width="18"/><circle id="lastR" cx="100" cy="100" r="82" fill="none" stroke="#F0A800" stroke-width="18" stroke-linecap="round" pathLength="1" stroke-dasharray="1" transform="rotate(-90 100 100)"/><text id="lastN" x="100" y="124" text-anchor="middle" font-family="Barlow" font-weight="700" font-size="76" fill="#0F1C2B"></text></svg><div><b>Lifts close<br>in <span id="lastT"></span> min</b><span class="lab">Last lift at 16:30</span></div></div>
+    <div id="valley" class="abs pill dark" style="left:90px;top:1350px">↓ To the valley, in time</div>
+  </div>
+
+  <!-- 9 SOS -->
+  <div id="s8" class="abs full sc">
+    <div id="srings"></div><div id="sosB" class="abs">SOS</div>
+    <div id="sosC" class="abs card"><div class="call">Call 112</div><span class="lab">Your position</span><b id="lat"></b><b id="lon"></b><span class="lab" style="display:block;margin-top:14px">On run 12 (red) · 2,140 m</span></div>
+  </div>
+
+  <!-- 10 cijfers -->
+  <div id="s9" class="abs full sc">
+    <svg class="abs full" viewBox="0 0 1080 1920"><path id="prof" pathLength="1" stroke-dasharray="1" fill="none" stroke="#FFC400" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" d="M90 820 L190 640 L330 800 L420 610 L560 790 L660 580 L800 810 L900 670 L990 820"/><circle id="profD" r="16" fill="#fff" stroke="#FFC400" stroke-width="8"/></svg>
+    <div class="abs stat" style="top:900px"><b id="st0"></b><span>km skied</span></div>
+    <div class="abs stat" style="top:1130px"><b id="st1"></b><span>m of descent</span></div>
+    <div class="abs stat" style="top:1360px"><b id="st2"></b><span>km/h top speed</span></div>
+  </div>
+
+  <!-- 11 de wereld -->
+  <div id="s10" class="abs full sc"><canvas id="globe" class="abs" width="1080" height="820" style="top:540px"></canvas><div id="cnt" class="abs"><b id="cntB"></b><span>ski areas</span></div></div>
+
+  <div id="segs" class="abs"></div><div id="tag" class="abs"></div><div id="line" class="abs"><b></b></div>
+  <div id="brand" class="abs full"><img src="../../icons/icon-512.png" alt=""><b>Skipilot</b><span>Free on the App Store</span><p><i>Offline maps</i><i>Trip planner</i><i>10 languages</i></p></div>
+  <div id="veil" class="abs full"></div>
+</div>
+<script src="kit.js"></script>
+<script src="motion-areas.js"></script>
+<script>
+const DUR = 38, S0 = 2, LEN = 3, NSC = 11, BR = S0 + LEN * NSC, at = i => S0 + LEN * i;
+const spring = u => u <= 0 ? 0 : u >= 1 ? 1 : 1 - Math.exp(-6.5 * u) * Math.cos(11 * u);
+const SCN = [["Day route", "One tap.<br><em>Your whole day.</em>"], ["Made for you", "Your level.<br><em>Your rules.</em>"], ["Navigation", "Turn by turn.<br><em>Like in a car.</em>"], ["Apple Watch", "Your Watch<br><em>taps the way.</em>"],
+  ["3D", "Fly the mountain<br><em>before you ski it.</em>"], ["Sun", "Know where<br><em>the sun is.</em>"], ["Group", "Never lose<br><em>your friends.</em>"], ["Weather", "Fresh snow.<br><em>Last lift.</em>"],
+  ["SOS", "Help is<br><em>one tap away.</em>"], ["Your day", "Your ski day<br><em>in numbers.</em>"], ["Worldwide", "Every mountain.<br><em>One app.</em>"]];
+const LEFT = [0, .16, .61, .77], RIGHT = [0, .16, .32], TL = at(3) + .5, TR = at(3) + 1.9;
+$("segs").innerHTML = SCN.map(() => "<i><u></u></i>").join(""); const segU = [...$("segs").querySelectorAll("u")];
+$("rtG").setAttribute("d", $("rtL").getAttribute("d"));
+const P = [...document.querySelectorAll("#pistes .p")]; for(const p of [...P, $("rtL"), $("rtG"), $("rg1"), $("rg2")]) p.style.strokeDasharray = 1;
+const rings = [0, 1, 2, 3].map(() => { const r = document.createElement("div"); r.className = "abs ring"; $("rings").appendChild(r); return r; });
+const srings = [0, 1, 2].map(() => { const r = document.createElement("div"); r.className = "abs sring"; $("srings").appendChild(r); return r; });
+const trees = Array.from({length:14}, (_, i) => { const g = document.createElementNS("http://www.w3.org/2000/svg", "g"); g.innerHTML = '<path d="M0 -120 L44 -30 L20 -30 L56 40 L-56 40 L-20 -30 L-44 -30 Z" fill="#1E5C46"/><rect x="-8" y="40" width="16" height="26" fill="#3A2A1C"/>'; $("trees").appendChild(g); return g; });
+const flakes = Array.from({length:46}, () => { const d = document.createElement("div"); d.className = "abs snow"; $("snowBox").appendChild(d); return d; });
+const togs = [...document.querySelectorAll("#s1 .tog")], rows = [...document.querySelectorAll("#s1 .row")];
+const avP = [[P[0], .15, .75], [$("pCW"), .1, .7], [$("pBE"), .2, .85], [$("pCV"), .05, .5]];
+// ----- de berg: een hoogteveld, van achter naar voren getekend -----
+const G = 44, hgt = (x, y) => { const g = (cx, cy, a, s) => a * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (s * s));
+  const e = Math.max(0, 1 - Math.pow(Math.hypot(x, y) / 1.25, 6));
+  return e * (g(-.3, -.2, 1, .36) + g(.38, .08, .82, .3) + g(0, .62, .42, .42) + g(-.72, .45, .36, .3) + g(.7, -.55, .4, .3) + .05 * Math.sin(x * 9 + 1) * Math.cos(y * 8)); };
+const HM = Array.from({length:G + 1}, (_, j) => Array.from({length:G + 1}, (_, i) => hgt(-1 + 2 * i / G, -1 + 2 * j / G)));
+const RT3 = [[-.3, -.2], [-.12, -.02], [.02, .2], [-.05, .45], [.0, .62], [.2, .4], [.38, .08], [.55, .3], [.5, .62], [.2, .85]];
+const tc = $("ter").getContext("2d"), mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+function terrain(yaw, sunAz, warm, routeU){
+  tc.clearRect(0, 0, 1080, 1100); const c = Math.cos(yaw), s = Math.sin(yaw), SC = 350, PT = .6, HS = 310;
+  const pr = (x, y, z) => { const xr = x * c - y * s, yr = x * s + y * c; return [540 + xr * SC, 640 + yr * SC * PT - z * HS, yr]; };
+  const L = [Math.cos(sunAz) * .75, Math.sin(sunAz) * .75, .55], quads = [];
+  for(let j = 0; j < G; j++) for(let i = 0; i < G; i++){
+    const x0 = -1 + 2 * i / G, y0 = -1 + 2 * j / G, d = 2 / G; if(Math.hypot(x0 + d / 2, y0 + d / 2) > 1.02) continue; const a = HM[j][i], b = HM[j][i + 1], e = HM[j + 1][i + 1], f = HM[j + 1][i];
+    const nx = -(b - a + e - f) / (2 * d), ny = -(f - a + e - b) / (2 * d), nl = Math.hypot(nx, ny, 1), sh = clamp((nx * L[0] + ny * L[1] + L[2]) / nl * 1.15);
+    const p = [pr(x0, y0, a), pr(x0 + d, y0, b), pr(x0 + d, y0 + d, e), pr(x0, y0 + d, f)];
+    quads.push([p[0][2] + p[2][2], p, sh, (a + e) / 2]);
+  }
+  quads.sort((u, v) => u[0] - v[0]);
+  for(const [, p, sh, h] of quads){
+    const lit = mix([232, 241, 252], [255, 226, 150], warm), dk = mix([38, 72, 116], [22, 44, 84], warm), col = mix(dk, lit, Math.pow(sh, 1.3));
+    tc.fillStyle = tc.strokeStyle = `rgb(${col})`; tc.lineWidth = 1; tc.beginPath(); tc.moveTo(p[0][0], p[0][1]); for(let k = 1; k < 4; k++) tc.lineTo(p[k][0], p[k][1]); tc.closePath(); tc.fill(); tc.stroke();
+  }
+  // de route over de berg
+  const pts = []; for(let k = 0; k < RT3.length - 1; k++) for(let q = 0; q < 12; q++){ const u = q / 12, x = lerp(RT3[k][0], RT3[k + 1][0], u), y = lerp(RT3[k][1], RT3[k + 1][1], u); pts.push(pr(x, y, hgt(x, y) + .015)); }
+  const n = Math.max(2, Math.round(pts.length * routeU)); if(routeU <= 0) return;
+  for(const [w, a] of [[22, .3], [9, 1]]){ tc.strokeStyle = `rgba(255,196,0,${a})`; tc.lineWidth = w; tc.lineCap = tc.lineJoin = "round"; tc.beginPath(); pts.slice(0, n).forEach((p, i) => i ? tc.lineTo(p[0], p[1]) : tc.moveTo(p[0], p[1])); tc.stroke(); }
+  const e = pts[n - 1]; tc.fillStyle = "#fff"; tc.strokeStyle = "#FFC400"; tc.lineWidth = 7; tc.beginPath(); tc.arc(e[0], e[1], 14, 0, 7); tc.fill(); tc.stroke();
+}
+// ----- de wereldbol met de echte plekken -----
+const gc = $("globe").getContext("2d"), RAD = Math.PI / 180;
+function globe(lon0, show){
+  gc.clearRect(0, 0, 1080, 820); const R = 380, cx = 540, cy = 410, tilt = 28 * RAD, ct = Math.cos(tilt), st = Math.sin(tilt);
+  const pr = (lon, lat) => { const a = (lon - lon0) * RAD, b = lat * RAD, x = Math.cos(b) * Math.sin(a), y = Math.sin(b), z = Math.cos(b) * Math.cos(a); return [cx + R * x, cy - R * (y * ct - z * st), y * st + z * ct]; };
+  const g = gc.createRadialGradient(cx - 120, cy - 150, 40, cx, cy, R); g.addColorStop(0, "#1D4C82"); g.addColorStop(1, "#0A1A2E"); gc.fillStyle = g; gc.beginPath(); gc.arc(cx, cy, R, 0, 7); gc.fill();
+  gc.strokeStyle = "rgba(255,255,255,.1)"; gc.lineWidth = 2;
+  for(let lo = -180; lo < 180; lo += 30){ gc.beginPath(); let up = false; for(let la = -90; la <= 90; la += 5){ const p = pr(lo, la); if(p[2] > 0){ up ? gc.lineTo(p[0], p[1]) : gc.moveTo(p[0], p[1]); up = true; } else up = false; } gc.stroke(); }
+  for(let la = -60; la <= 60; la += 30){ gc.beginPath(); let up = false; for(let lo = -180; lo <= 180; lo += 5){ const p = pr(lo, la); if(p[2] > 0){ up ? gc.lineTo(p[0], p[1]) : gc.moveTo(p[0], p[1]); up = true; } else up = false; } gc.stroke(); }
+  gc.strokeStyle = "rgba(255,255,255,.35)"; gc.lineWidth = 3; gc.beginPath(); gc.arc(cx, cy, R, 0, 7); gc.stroke();
+  const n = Math.round(AREAS.length * show);
+  for(let i = 0; i < n; i++){ const p = pr(AREAS[(i * 977) % AREAS.length][0], AREAS[(i * 977) % AREAS.length][1]); if(p[2] <= 0) continue; gc.fillStyle = `rgba(255,196,0,${.35 + .65 * p[2]})`; gc.beginPath(); gc.arc(p[0], p[1], 1.8 + 1.6 * p[2], 0, 7); gc.fill(); }
+}
+const vis = (t, i) => inout(t, at(i) - .15, at(i) + LEN + .15, .3), show = (el, o, y = 0) => { el.style.opacity = o; el.style.transform = y ? `translateY(${y}px)` : "none"; };
+const popAt = (el, t, a, base = "") => { const u = spring(seg(t, a, a + .7)); el.style.opacity = Math.min(1, u * 2.5); el.style.transform = `${base} translateY(${(1 - u) * 60}px) scale(${.8 + .2 * u})`; };
+function render(t){
+  $("grid").style.backgroundPosition = `0px ${t * 14}px`;
+  // opening
+  const O = $("open"); O.style.opacity = 1 - seg(t, S0 - .2, S0 + .3); $("rg1").style.strokeDashoffset = 1 - eio(seg(t, .1, 1.3)); $("rg2").style.strokeDashoffset = 1 - eio(seg(t, .3, 1.5));
+  O.style.transform = `scale(${1 + seg(t, S0 - .3, S0 + .3) * .15})`; O.style.transformOrigin = "540px 1100px";
+  // het netwerk
+  const u0 = t - at(0), u1 = t - at(1), u6 = t - at(6), N = $("net");
+  N.style.opacity = Math.max(inout(t, at(0) - .15, at(2) + .15, .3) * (1 - .78 * seg(u1, 0, .5)), vis(t, 6));
+  P.forEach((p, i) => { p.style.strokeDashoffset = 1 - eio(seg(u0, -.1 + i * .06, .6 + i * .06)); p.style.opacity = p.classList.contains("blk") && t < at(6) ? 1 - .85 * seg(u1, 1.0, 1.4) : 1; });
+  $("lifts").style.opacity = $("nodes").style.opacity = seg(u0, .3, .8);
+  const ru = t < at(6) ? eio(seg(u0, 1.15, 2.3)) : 1; $("rtL").style.strokeDashoffset = $("rtG").style.strokeDashoffset = 1 - ru; $("rt").style.opacity = t < at(6) ? 1 : 0;
+  // 1 dagroute
+  show($("s0"), vis(t, 0)); const tp = seg(u0, .95, 1.15);
+  $("dayBtn").style.opacity = seg(u0, .25, .55) * (1 - seg(u0, 1.3, 1.6)); $("dayBtn").style.transform = `translateY(${(1 - eo(seg(u0, .25, .7))) * 50}px) scale(${1 - .06 * Math.sin(Math.PI * tp)})`;
+  const tr = seg(u0, 1.0, 1.5); $("tapR").style.opacity = tr > 0 && tr < 1 ? 1 - tr : 0; $("tapR").style.transform = `scale(${.6 + tr * 2.4})`;
+  [["ch0", 12, " runs", 0], ["ch1", 13, " lifts", 0], ["ch2", 29.2, " km", 1]].forEach(([id, v, s, dc], i) => { $(id).textContent = count(t, at(0) + 1.5 + i * .12, .8, v, dc) + s; popAt($(id), u0, 1.5 + i * .12); });
+  // 2 voorkeuren
+  show($("s1"), vis(t, 1)); popAt($("lvl"), u1, .1); $("lvlSel").style.transform = `translateX(${eio(seg(u1, .55, .9)) * 288}px)`;
+  rows.forEach((r, i) => popAt(r, u1, .22 + i * .1));
+  togs.forEach((g, i) => { const k = eio(seg(u1, 1.0 + i * .4, 1.2 + i * .4)); g.style.background = `rgb(${mix([201, 211, 222], [34, 181, 115], k)})`; g.firstChild.style.transform = `translateX(${k * 54}px)`; });
+  // 3 navigatie
+  const u2 = t - at(2); show($("s2"), vis(t, 2)); popAt($("navCard"), u2, .15); popAt($("navArr"), u2, .4);
+  $("navM").textContent = Math.max(50, Math.round((350 - Math.max(0, u2 - .3) * 115) / 10) * 10) + " m";
+  trees.forEach((g, i) => { const p = ((i / trees.length) + u2 * .22 + 1) % 1, q = p * p, y = 900 + 820 * q, hw = lerp(46, 470, q), sc = .12 + 1.1 * q, side = i % 2 ? 1 : -1;
+    g.setAttribute("transform", `translate(${540 + side * (hw + 70 * sc + ((i * 37) % 60) * sc)} ${y}) scale(${sc})`); g.style.opacity = Math.min(1, p * 8) * (1 - seg(p, .92, 1)); });
+  [...$("trees").children].sort((a, b) => 0);
+  // 4 de Watch
+  const u3 = t - at(3), right = t >= TR - .3; show($("s3"), vis(t, 3)); const taps = [...LEFT.map(o => TL + o), ...RIGHT.map(o => TR + o)]; let hit = 0;
+  for(const x of taps){ const k = (t - x) / .13; if(k > 0 && k < 1) hit = Math.sin(Math.PI * k); }
+  const wi = spring(seg(u3, .05, .8)), flip = eio(seg(t, TR - .45, TR - .15));
+  $("watch").style.transform = `translate(${hit * (right ? 14 : -14)}px,${(1 - wi) * 200}px) rotate(${hit * (right ? 1.6 : -1.6)}deg) scale(${.85 + .15 * wi + hit * .03})`; $("watch").style.opacity = Math.min(1, wi * 2);
+  $("wArr").setAttribute("transform", right ? "translate(200 0) scale(-1 1)" : ""); $("wTxt").textContent = right ? "Right" : "Left";
+  $("watch").querySelector(".scr").style.filter = `brightness(${1 - Math.sin(Math.PI * flip) * .7 + hit * .25})`;
+  const cur = right ? RIGHT.map(o => TR + o) : LEFT.map(o => TL + o);
+  rings.forEach((r, i) => { const x = cur[i], u = x == null ? 0 : seg(t, x, x + .45); r.style.opacity = u > 0 && u < 1 ? 1 - u : 0; r.style.transform = `scale(${1 + u * .4})`; });
+  $("pat").innerHTML = (right ? [0, 1, 2] : [0, 1, "g", 2, 3]).map(k => k === "g" ? '<i class="gap"></i>' : `<i style="background:${t >= cur[k] ? "#FFC400" : ""};transform:scale(${1 + .5 * (1 - seg(t, cur[k], cur[k] + .25)) * (t >= cur[k])})"></i>`).join("");
+  $("patL").textContent = right ? "RIGHT · tap-tap-tap" : "LEFT · tap-tap … tap-tap"; $("pat").style.opacity = $("patL").style.opacity = seg(u3, .3, .6);
+  // 5 en 6: 3D en zon
+  const u4 = t - at(4), u5 = t - at(5), tv = Math.max(vis(t, 4), vis(t, 5)), T3 = $("ter"); T3.style.opacity = tv;
+  if(tv > 0){ const sunU = eio(seg(u5, .3, 2.7)); terrain(-.9 + eio(seg(u4, -.2, 3.2)) * 1.5 + Math.max(0, u5) * .05, lerp(-2.6, -.3, sunU), seg(u5, 0, .6) * (.55 + .45 * Math.sin(Math.PI * sunU)), eio(seg(u4, .5, 2.4)) * (1 - seg(u5, 0, .4)));
+    T3.style.transform = `translateY(${(1 - eo(seg(u4, -.15, .5))) * 60}px) scale(${.9 + .1 * eo(seg(u4, -.15, .6))})`;
+    const su = eio(seg(u5, .3, 2.7)), sn = $("sun"); sn.style.transform = `translate(${lerp(170, 910, su)}px,${660 - Math.sin(Math.PI * su) * 90}px)`; sn.style.opacity = seg(u5, .1, .4);
+    const mn = Math.round(lerp(540, 930, su) / 5) * 5; $("clock").textContent = String(Math.floor(mn / 60)).padStart(2, "0") + ":" + String(mn % 60).padStart(2, "0"); }
+  show($("s4"), vis(t, 4)); popAt($("s4").firstElementChild, u4, .3); show($("s5"), vis(t, 5)); popAt($("clock"), u5, .2); popAt($("sunny"), u5, 1.5);
+  // 7 de groep
+  show($("s6"), vis(t, 6));
+  avP.forEach(([p, a, b], i) => { const el = $("av" + i), k = lerp(a, b, eio(seg(u6, .2, 2.8))), q = p.getPointAtLength(p.getTotalLength() * k), s = spring(seg(u6, .1 + i * .12, .8 + i * .12)); el.style.opacity = Math.min(1, s * 2); el.style.transform = `translate(${q.x}px,${q.y}px) scale(${s})`; });
+  const bu = spring(seg(u6, 1.0, 1.6)); $("bub").style.opacity = Math.min(1, bu * 2); $("bub").style.transform = `scale(${bu})`;
+  [[690, 1568], [778, 1568], [866, 1568]].forEach(([x, y], i) => { const s = spring(seg(u6, 1.7 + i * .2, 2.2 + i * .2)); $("ok" + i).style.opacity = Math.min(1, s * 2); $("ok" + i).style.transform = `translate(${x}px,${y}px) scale(${s})`; });
+  // 8 weer en laatste lift
+  const u7 = t - at(7); show($("s7"), vis(t, 7)); popAt($("tmp"), u7, .1); popAt($("m0"), u7, .25); popAt($("m1"), u7, .37); popAt($("last"), u7, 1.1); popAt($("valley"), u7, 1.9);
+  $("tmpB").textContent = "−" + count(t, at(7) + .1, .8, 10) + "°"; $("snB").textContent = count(t, at(7) + .3, .8, 12) + " cm"; $("wdB").textContent = count(t, at(7) + .4, .8, 7) + " km/h";
+  const lm = u7 > 2.3 ? 24 : 25; $("lastT").textContent = $("lastN").textContent = lm; $("lastR").style.strokeDashoffset = 1 - (25 - Math.max(0, u7 - 1.1) * .55) / 60 * 2.2;
+  flakes.forEach((f, i) => { const sp = 90 + (i * 53) % 110, y = ((i * 211) % 1200 + t * sp) % 1200, x = (i * 137.5) % 1080 + Math.sin(t * 1.3 + i) * 26, s = .6 + ((i * 29) % 10) / 8; f.style.transform = `translate(${x}px,${520 + y}px) scale(${s})`; f.style.opacity = .75 * Math.min(1, y / 120) * (1 - seg(y, 1050, 1200)); });
+  // 9 SOS
+  const u8 = t - at(8); show($("s8"), vis(t, 8)); const sb = spring(seg(u8, .05, .7)), press = Math.sin(Math.PI * seg(u8, 1.0, 1.25));
+  $("sosB").style.transform = `scale(${sb * (1 + .04 * Math.sin(u8 * 6.3)) - press * .1})`; $("sosB").style.opacity = Math.min(1, sb * 2);
+  srings.forEach((r, i) => { const u = ((u8 - .3 - i * .5) / 1.5) % 1; r.style.opacity = u8 > .3 + i * .5 ? (1 - u) * .8 : 0; r.style.transform = `scale(${1 + u * .9})`; });
+  popAt($("sosC"), u8, 1.15); const lk = eo(seg(u8, 1.25, 2.0)); $("lat").textContent = (45.3272 * lk).toFixed(4) + "° N"; $("lon").textContent = (6.5803 * lk).toFixed(4) + "° E";
+  // 10 cijfers
+  const u9 = t - at(9); show($("s9"), vis(t, 9)); const pu = eio(seg(u9, .1, 1.6)), pf = $("prof"), pp = pf.getPointAtLength(pf.getTotalLength() * pu); pf.style.strokeDashoffset = 1 - pu; $("profD").setAttribute("cx", pp.x); $("profD").setAttribute("cy", pp.y);
+  [[31.4, 1], [6200, 0], [71, 0]].forEach(([v, dc], i) => { $("st" + i).textContent = count(t, at(9) + .3 + i * .3, 1.1, v, dc); popAt($("st" + i).parentNode, u9, .3 + i * .3); });
+  // 11 de wereld
+  const u10 = t - at(10); show($("s10"), vis(t, 10)); if(vis(t, 10) > 0) globe(lerp(150, -15, eo(seg(u10, -.1, 2.9))), eo(seg(u10, .1, 1.8)));
+  $("cntB").textContent = count(t, at(10) + .1, 1.8, AREAS.length); popAt($("cnt"), u10, .1);
+  // de regel, het label en de voortgang
+  const i = Math.floor((t - S0) / LEN), Ln = $("line"), b = Ln.querySelector("b"); let a = 0, e = 0, html = "", tag = "";
+  if(t < S0){ a = .4; e = S0 - .15; html = "The whole mountain.<br><em>In one app.</em>"; } else if(i < NSC){ a = at(i) + .15; e = at(i) + LEN - .15; html = SCN[i][1]; tag = `<em>${String(i + 1).padStart(2, "0")}</em> &nbsp;${SCN[i][0]}`; }
+  if(html){ if(b.dataset.h !== html){ b.innerHTML = html; b.dataset.h = html; } const u = Math.min(eo(seg(t, a, a + .4)), 1 - seg(t, e - .2, e)); Ln.style.opacity = u; Ln.style.filter = u < 1 ? `blur(${(1 - u) * 12}px)` : "none"; Ln.style.transform = `translateY(${(1 - eo(seg(t, a, a + .55))) * 30}px)`; $("tag").innerHTML = tag; $("tag").style.opacity = u; } else Ln.style.opacity = $("tag").style.opacity = 0;
+  $("segs").style.opacity = seg(t, S0 - .2, S0 + .2) * (1 - seg(t, BR - .3, BR)); segU.forEach((s, k) => s.style.width = clamp((t - at(k)) / LEN) * 100 + "%");
+  // het merk
+  const Br = $("brand"), bu2 = seg(t, BR + .05, BR + .6); Br.style.opacity = t >= BR - .05 ? 1 : 0;
+  Br.querySelector("img").style.opacity = Math.min(1, bu2 * 2); Br.querySelector("img").style.transform = `scale(${.3 + .7 * spring(bu2)})`;
+  const bb = Br.querySelector("b"), b2 = eo(seg(t, BR + .25, BR + .8)); bb.style.opacity = b2; bb.style.letterSpacing = lerp(26, -5, b2) + "px"; Br.querySelector("span").style.opacity = seg(t, BR + .6, BR + .95);
+  [...Br.querySelectorAll("p i")].forEach((c, k) => popAt(c, t, BR + 1.0 + k * .15));
+  $("veil").style.opacity = Math.max(1 - seg(t, 0, .35), seg(t, DUR - .35, DUR - .02));
+}
+boot(DUR, render);
+</script>
+</body>
+</html>

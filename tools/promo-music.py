@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Muziek voor de trailer (store/video/promo-trailer.html), helemaal met code gemaakt, dus vrij van rechten.
 
-  python3 tools/promo-music.py [trailer|feel|brand|motion]
+  python3 tools/promo-music.py [trailer|feel|brand|motion|explain]
 
 120 slagen per minuut, 15 s: twee seconden aanloop (alleen een aanzwellende klank), tien seconden beat
 (basdrum op elke slag, klap op 2 en 4, hi-hat, bas en een getokkeld akkoord: Am, F, C, G), een stilte met één klap
@@ -15,7 +15,7 @@ import numpy as np, soundfile as sf
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 import json, sys
 TRACK = sys.argv[1] if len(sys.argv) > 1 else "trailer"
-SR, DUR, BEAT = {"feel": (44100, 18.2, 0.64), "brand": (44100, 30.5, 0.64), "motion": (44100, 12.0, 0.5)}.get(TRACK, (44100, 15.0, 0.5))
+SR, DUR, BEAT = {"feel": (44100, 18.2, 0.64), "brand": (44100, 30.5, 0.64), "motion": (44100, 12.0, 0.5), "explain": (44100, 38.0, 0.5)}.get(TRACK, (44100, 15.0, 0.5))
 N = int(SR * DUR); out = np.zeros(N); rng = np.random.default_rng(3)
 tt = lambda d: np.arange(int(d * SR)) / SR
 def add(x, at, gain=1.0):
@@ -138,7 +138,27 @@ def motion():
     for o in RIGHT: add(tap(), 9.0 + o, .9)
     t = tt(1.5); add(pad(CH[0][1] + [69], 1.5) * np.minimum(1, t / .03) * np.exp(-t / .55), 10.5, .42); add(kick(), 10.5, .95); add(bass(33, 1.3), 10.5, .6)
 
-{"feel": feel, "brand": brand, "motion": motion}.get(TRACK, trailer)()
+# "explain" (store/video/promo-explain.html): 38 s, elf functies van elk zes slagen vanaf 2 s; bij de Watch (11 tot 14 s) valt de beat weg
+# en hoor je alleen de tikken (links op 11,5 s, rechts op 12,9 s); slot op 35 s.
+def explain():
+    t = tt(2.0); add(pad(CH[0][1], 2.0) * (t / 2) ** 2, 0, .2); add(lowpass(rng.standard_normal(len(t)), .1) * (t / 2) ** 3, 0, .3)
+    for b in range(66):
+        at = 2.0 + b * BEAT; sc = b // 6; root, chord = CH[(b // 4) % 4]; watch = sc == 3; full = sc >= 2 and not watch; soft = sc == 8
+        if b % 6 == 0:
+            n = tt(.5); add((rng.standard_normal(len(n)) - lowpass(rng.standard_normal(len(n)), .2)) * np.exp(-n / .16), at, .12)
+        if b % 4 == 0: add(pad(chord, 2.0) * np.minimum(1, tt(2.0) / .2) * np.exp(-tt(2.0) / 1.6), at, .2 if watch else .13)
+        if watch: continue
+        add(kick(), at, .9 if full else .6)
+        if full and not soft and b % 2 == 1: add(clap(), at, .45)
+        add(hat(), at + BEAT / 2, .2); add(hat(), at, .1)
+        if full: add(bass(root - 12, BEAT * .95), at, .5)
+        if not soft:
+            for k in range(4): add(pluck(chord[(b + k) % 3] + (12 if (k % 2) ^ (sc % 2) else 0)), at + k * BEAT / 4, .15)
+    for o in LEFT: add(tap(), 11.5 + o, .9)
+    for o in RIGHT: add(tap(), 12.9 + o, .9)
+    t = tt(2.8); add(pad(CH[0][1] + [69], 2.8) * np.minimum(1, t / .03) * np.exp(-t / .9), 35.0, .42); add(kick(), 35.0, .95); add(bass(33, 2.0), 35.0, .6)
+
+{"feel": feel, "brand": brand, "motion": motion, "explain": explain}.get(TRACK, trailer)()
 out = np.tanh(out * 1.15); out = out / np.max(np.abs(out)) * .9; out[-int(.05 * SR):] *= np.linspace(1, 0, int(.05 * SR))
 base = os.path.join(ROOT, "store/video", f"skipilot-promo-{TRACK}-en")
 sf.write(base + "-music.wav", out.astype(np.float32), SR)
