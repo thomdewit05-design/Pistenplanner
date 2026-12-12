@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Muziek voor de trailer (store/video/promo-trailer.html), helemaal met code gemaakt, dus vrij van rechten.
 
-  python3 tools/promo-music.py [trailer|feel|brand]
+  python3 tools/promo-music.py [trailer|feel|brand|motion]
 
 120 slagen per minuut, 15 s: twee seconden aanloop (alleen een aanzwellende klank), tien seconden beat
 (basdrum op elke slag, klap op 2 en 4, hi-hat, bas en een getokkeld akkoord: Am, F, C, G), een stilte met één klap
@@ -15,7 +15,7 @@ import numpy as np, soundfile as sf
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 import json, sys
 TRACK = sys.argv[1] if len(sys.argv) > 1 else "trailer"
-SR, DUR, BEAT = {"feel": (44100, 18.2, 0.64), "brand": (44100, 30.5, 0.64)}.get(TRACK, (44100, 15.0, 0.5))
+SR, DUR, BEAT = {"feel": (44100, 18.2, 0.64), "brand": (44100, 30.5, 0.64), "motion": (44100, 12.0, 0.5)}.get(TRACK, (44100, 15.0, 0.5))
 N = int(SR * DUR); out = np.zeros(N); rng = np.random.default_rng(3)
 tt = lambda d: np.arange(int(d * SR)) / SR
 def add(x, at, gain=1.0):
@@ -123,7 +123,22 @@ def brand():
         json.dump({"beat": BEAT, "g0": G0, "bar": BAR, "scenes": {"phone": G0 + BAR, "dive": G0 + 3 * BAR, "sun": G0 + 6 * BAR, "gold": G0 + 8 * BAR, "end": hit}, "left": LEFT, "right": RIGHT, "leftGrid": [0, .16, .64, .80],
                    "patterns": [{"t": round(t0, 3), "side": sd, "exact": ex} for t0, sd, ex in pats]}, f)
 
-{"feel": feel, "brand": brand}.get(TRACK, trailer)()
+# "motion" (store/video/promo-motion.html): 12 s, 120 slagen per minuut, loopt rond. Een aanzwellende klank bij de lijn (0–2,5 s),
+# een lichte beat bij de onderdelen, vol bij het scherm (5,5 s), drie tikken van de Watch (9,0 s) en een slotklank bij het merk (10,5 s).
+def motion():
+    t = tt(2.5); add(pad(CH[0][1], 2.5) * (t / 2.5) ** 2, 0, .2); add(lowpass(rng.standard_normal(len(t)), .1) * (t / 2.5) ** 3, 0, .3)
+    for b in range(16):                                                     # 2,5 s tot 10,5 s
+        at = 2.5 + b * BEAT; root, chord = CH[(b // 4) % 4]; full = b >= 6
+        add(kick(), at, .9 if full else .55)
+        if full and b % 2 == 1: add(clap(), at, .45)
+        add(hat(), at + BEAT / 2, .2); add(hat(), at, .1)
+        if full: add(bass(root - 12, BEAT * .95), at, .5)
+        for k in range(4): add(pluck(chord[(b + k) % 3] + (12 if k % 2 else 0)), at + k * BEAT / 4, .15)
+        if b % 4 == 0: add(pad(chord, 2.0) * np.minimum(1, tt(2.0) / .2) * np.exp(-tt(2.0) / 1.6), at, .13)
+    for o in RIGHT: add(tap(), 9.0 + o, .9)
+    t = tt(1.5); add(pad(CH[0][1] + [69], 1.5) * np.minimum(1, t / .03) * np.exp(-t / .55), 10.5, .42); add(kick(), 10.5, .95); add(bass(33, 1.3), 10.5, .6)
+
+{"feel": feel, "brand": brand, "motion": motion}.get(TRACK, trailer)()
 out = np.tanh(out * 1.15); out = out / np.max(np.abs(out)) * .9; out[-int(.05 * SR):] *= np.linspace(1, 0, int(.05 * SR))
 base = os.path.join(ROOT, "store/video", f"skipilot-promo-{TRACK}-en")
 sf.write(base + "-music.wav", out.astype(np.float32), SR)
