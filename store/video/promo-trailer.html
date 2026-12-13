@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skipilot: trailer</title>
+<!-- Filmische trailer op muziek: 1080×1920, 15 s, 120 slagen per minuut (elke slag 0,5 s; elk shot begint op een slag).
+     Alleen bewegend beeld uit de echte app (store/video/clips: de 3D-vluchten van Zermatt, Ski Arlberg en Les 3 Vallées en de zonlaag)
+     en grote woorden; geen stem. De shots staan in SHOTS. Muziek: tools/promo-music.py (met code gemaakt, vrij van rechten).
+     Maken: PAGE=promo-trailer FPS=60 node tools/promo-video.mjs en && python3 tools/promo-music.py -->
+<link rel="stylesheet" href="../../vendor/fonts.css">
+<style>
+  html,body{margin:0;background:#000;overflow:hidden}
+  #stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:0 0;font-family:'Barlow',system-ui,sans-serif;color:#fff;background:#05090E}
+  .abs{position:absolute;left:0;top:0;will-change:transform,opacity}
+  .shot{width:1080px;height:1920px;object-fit:cover;opacity:0}
+  #dim{width:1080px;height:1920px;background:radial-gradient(90% 60% at 50% 48%,rgba(5,9,14,.18),rgba(5,9,14,.72))}
+  #bars{width:1080px;height:1920px}
+  #bars i{position:absolute;left:0;width:1080px;height:150px;background:#05090E}
+  #word{left:0;top:0;width:1080px;height:1920px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  #word b{display:block;font-weight:700;font-size:210px;line-height:.9;letter-spacing:-7px;text-transform:uppercase;text-shadow:0 10px 60px rgba(0,0,0,.55)}
+  #word b.sm{font-size:150px;letter-spacing:-4px}
+  #word span{display:block;margin-top:34px;font-weight:600;font-size:48px;letter-spacing:10px;text-transform:uppercase;color:#FFC400}
+  #flash{width:1080px;height:1920px;background:#fff;opacity:0}
+  #end{left:0;top:0;width:1080px;height:1920px;opacity:0;background:#05090E;text-align:center}
+  #end img{position:absolute;left:400px;top:560px;width:280px;height:280px;border-radius:64px;box-shadow:0 30px 120px rgba(31,127,214,.6)}
+  #end b{position:absolute;left:0;top:900px;width:1080px;font-weight:700;font-size:170px;letter-spacing:-5px}
+  #end p{position:absolute;left:0;top:1110px;width:1080px;margin:0;font-weight:600;font-size:46px;letter-spacing:8px;text-transform:uppercase;color:#9FB6CC}
+  #end em{position:absolute;left:0;top:1230px;width:1080px;font-style:normal;font-weight:700;font-size:52px;color:#FFC400}
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="a" class="abs shot" alt=""><img id="b" class="abs shot" alt="">
+  <div id="dim" class="abs"></div>
+  <div id="word" class="abs"><b></b><span></span></div>
+  <div id="bars" class="abs"><i style="top:0"></i><i style="bottom:0"></i></div>
+  <div id="flash" class="abs"></div>
+  <div id="end" class="abs"><img src="../../icons/icon-512.png" alt=""><b>Skipilot</b><p>Your navigation on the slopes</p><em>Free on the App Store</em></div>
+</div>
+<script src="kit.js"></script>
+<script>
+const DUR = 15, BEAT = .5;
+// [begin (s), map met beelden, aantal beelden, eerste beeld, beelden per seconde, woord, onderregel, klein]
+const SHOTS = [
+  [0.0, "en-zermatt/full", 300, 20, 22, "Every<br>mountain.", "", 0],
+  [2.0, "en/zoom", 150, 10, 60, "One tap.", "", 0],
+  [3.0, "en/full", 150, 20, 50, "Your whole<br>day.", "", 1],
+  [4.0, "en/orbit", 150, 0, 60, "In 3D.", "", 0],
+  [5.0, "en-zermatt/full", 300, 120, 70, "Zermatt", "73 km · 2 countries", 1],
+  [6.0, "en-arlberg/full", 300, 60, 70, "Arlberg", "the White Ring", 1],
+  [7.0, "en/full", 150, 70, 60, "3 Vallées", "600 km of runs", 1],
+  [8.0, "en/sun", 136, 20, 90, "Sun.", "or shade", 0],
+  [9.0, "en-arlberg/full", 300, 170, 80, "Left.", "", 0], [9.5, "en-arlberg/full", 300, 210, 80, "Right.", "", 0],
+  [10.0, "en-zermatt/full", 300, 220, 70, "Friends.", "", 0],
+  [11.0, "en/orbit", 150, 80, 60, "Last lift.", "", 0],
+  [12.0, null, 0, 0, 0, "", "", 0]];
+const frame = (img, dir, i, n) => { const src = `clips/${dir}/${String(Math.max(0, Math.min(n - 1, i))).padStart(4, "0")}.jpg`;
+  if(img.dataset.src !== src){ img.dataset.src = src; img.src = src; PENDING.push(img.decode().catch(() => { document.body.dataset.missing = (document.body.dataset.missing || "") + " " + src; })); } };
+function render(t){
+  let k = 0; while(k < SHOTS.length - 1 && t >= SHOTS[k + 1][0]) k++;
+  const [t0, dir, n, f0, fps, word, sub, sm] = SHOTS[k], lt = t - t0, A = $("a");
+  if(dir){ frame(A, dir, Math.round(f0 + lt * fps), n); A.style.opacity = 1; const ui = /zoom|orbit/.test(dir);   // deze opnames hebben het routepaneel onderin: verder inzoomen op de kaart
+    A.style.transformOrigin = ui ? "50% 30%" : "50% 50%"; A.style.transform = `scale(${(ui ? 1.85 : 1.12) + lt * .05})`; } else A.style.opacity = 0;
+  $("b").style.opacity = 0;
+  // het woord klapt op de slag in beeld
+  const W = $("word"), wb = W.querySelector("b"); wb.innerHTML = word; wb.className = sm ? "sm" : ""; W.querySelector("span").textContent = sub;
+  const intro = k === 0, u = intro ? seg(t, .3, 1.4) : seg(lt, 0, .12); W.style.opacity = word ? u * (intro ? 1 - seg(t, 1.8, 2.0) : 1) : 0; W.style.transform = `scale(${intro ? 1 + seg(t, 0, 2) * .06 : lerp(1.25, 1, eo(u))})`;
+  W.querySelector("span").style.opacity = seg(lt, .15, .3);
+  // witte flits op elke snede, en een lichte pols op elke slag
+  const cut = k > 0 ? Math.max(0, 1 - lt / .1) : 0; $("flash").style.opacity = cut * .55;
+  const beat = t >= 2 && t < 12 ? Math.max(0, 1 - ((t % BEAT) / .12)) : 0; $("dim").style.opacity = 1 - beat * .25;
+  // slot
+  const en = $("end"), eu = seg(t, 12.0, 12.05); en.style.opacity = eu;
+  en.querySelector("img").style.transform = `scale(${t >= 13 ? lerp(1.3, 1, eo(seg(t, 13, 13.35))) : .001})`; en.querySelector("img").style.opacity = t >= 13 ? 1 : 0;
+  en.querySelector("b").style.opacity = seg(t, 13.0, 13.2); en.querySelector("b").style.letterSpacing = lerp(30, -5, eo(seg(t, 12.05, 13.4))) + "px"; en.querySelector("b").style.opacity = seg(t, 12.1, 12.5);
+  en.querySelector("p").style.opacity = seg(t, 13.5, 13.9); en.querySelector("em").style.opacity = seg(t, 14.0, 14.3);
+}
+boot(DUR, render);
+</script>
+</body>
+</html>
