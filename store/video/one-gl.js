@@ -73,18 +73,18 @@ window.ONE = (function(){
     void main(){
       if(uMode == 0){ vec3 n = normalize(vN); float dist = length(vP - uEye); vec2 q = vP.xy;
         float f0 = fbm(q * 9.), fx = fbm((q + vec2(.03, 0.)) * 9.), fy = fbm((q + vec2(0., .03)) * 9.), g0 = fbm(q * 60.), gx = fbm((q + vec2(.004, 0.)) * 60.), gy = fbm((q + vec2(0., .004)) * 60.);
-        float near = smoothstep(4., .3, dist); n = normalize(n + vec3(f0 - fx, f0 - fy, 0.) * 1.6 * (1.2 - n.z) + vec3(g0 - gx, g0 - gy, 0.) * .9 * near);
+        float near = 1. - smoothstep(.3, 4., dist); n = normalize(n + vec3(f0 - fx, f0 - fy, 0.) * 1.6 * (1.2 - n.z) + vec3(g0 - gx, g0 - gy, 0.) * .9 * near);
         float slope = 1. - n.z, nz = fbm(q * 4.), zkm = vP.z / ${EX.toFixed(2)};
         float rock = smoothstep(.36, .5, slope + (nz - .5) * .2 + (f0 - .5) * .12);
-        float forest = smoothstep(2.4, 2.05, zkm + (nz - .5) * .3) * smoothstep(.5, .25, slope) * smoothstep(.46, .58, fbm(q * 2.6 + 7.));
+        float forest = (1. - smoothstep(2.05, 2.4, zkm + (nz - .5) * .3)) * (1. - smoothstep(.25, .5, slope)) * smoothstep(.46, .58, fbm(q * 2.6 + 7.));
         vec3 alb = vec3(.86, .9, .96); alb = mix(alb, vec3(.6, .78, .92), smoothstep(3.1, 3.9, zkm) * (1. - rock) * .25);
-        alb = mix(alb, mix(vec3(.15, .14, .15), vec3(.3, .27, .25), fbm(q * 26.)), rock); alb = mix(alb, mix(vec3(.035, .07, .055), vec3(.4, .46, .5), .3 * g0), forest * .9);
+        alb = mix(alb, mix(vec3(.1, .1, .115), vec3(.21, .2, .205), fbm(q * 26.)), rock); alb = mix(alb, mix(vec3(.035, .07, .055), vec3(.4, .46, .5), .3 * g0), forest * .9);
         float ndl = max(dot(n, uL), 0.), sh = vS;
         vec3 col = alb * (uSun * ndl * sh * 1.25 + uAmb * (.3 + .7 * n.z) * vA + uSun * .05 * vA);
         vec3 V = normalize(uEye - vP); float sp = pow(max(dot(reflect(-uL, n), V), 0.), 20.), gl = step(.988, h2(floor(q * 1400.) + floor(V.xy * 24.)));
         col += uSun * sh * (1. - rock) * (1. - forest) * (sp * .28 + gl * sp * near * 4.);
         col = mix(col, fogC(vP), fogK(vP)); o = vec4(col * .5, clamp(dist / 40., 0., 1.));
-      } else if(uMode == 2){ float m = smoothstep(uCut, uCut - .03, vU), e = pow(clamp(1. - abs(vS), 0., 1.), uSoft), k = 1. - fogK(vP);
+      } else if(uMode == 2){ float m = 1. - smoothstep(uCut - .03, uCut, vU), e = pow(clamp(1. - abs(vS), 0., 1.), uSoft), k = 1. - fogK(vP);
         o = vec4(vC * uCol * uEm * .5 * k, uAlpha * m * e * (.3 + .7 * k));
       } else if(uMode == 3){ vec3 d = normalize(uF + uR * vT.x * uTan.x + uUp * vT.y * uTan.y); vec3 c = sky(d) + uSun * pow(max(dot(d, uL), 0.), 1500.) * 6.;
         if(d.z > 0.){ vec2 s = d.xy / (d.z + .25) * 160.; c += uNight * step(.9965, h2(floor(s))) * (.4 + .6 * h2(floor(s) + 3.)) * smoothstep(0., .25, d.z); }
@@ -95,7 +95,7 @@ window.ONE = (function(){
         if(vS < .5) col = uCol * env * 1.25 + pow(max(dot(n, normalize(vec3(-.5, .6, .62))), 0.), 10.) * .2;
         else if(vS < 1.5){ vec2 p = abs(vT * 2. - 1.) * uScr.xy; vec2 dd = max(p - (uScr.xy - uScr.z), 0.); float in_ = step(length(dd), uScr.z) * step(p.x, uScr.x) * step(p.y, uScr.y);
           vec2 uv = (vT - .5) / uScr.w + .5; vec3 scr = texture(uTex, vec2(uv.x, 1. - uv.y)).rgb * step(abs(uv.x - .5), .5) * step(abs(uv.y - .5), .5);
-          float fr = pow(1. - max(n.z, 0.), 3.); col = scr * scr * uEm * in_ + env * (.035 + .5 * fr) + .05 * smoothstep(.06, 0., abs(vT.x + vT.y * .6 - .55 - uTime)); }
+          float fr = pow(1. - max(n.z, 0.), 3.); col = scr * scr * uEm * in_ + env * (.035 + .5 * fr) + .05 * (1. - smoothstep(0., .06, abs(vT.x + vT.y * .6 - .55 - uTime))); }
         else col = uCol * .5 * (.2 + .8 * max(dot(n, normalize(vec3(.3, .6, .7))), 0.)) + env * .04;
         o = vec4(col * .5 * uAlpha, uFocus); }
     }`;
@@ -106,13 +106,13 @@ window.ONE = (function(){
     float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     vec3 aces(vec3 x){ return clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.); }
     void main(){
-      if(uPass == 0){ vec3 c = texture(uTex, vT).rgb * 2.; o = vec4(max(c - .82, 0.) * .5, 1.); }
+      if(uPass == 0){ vec3 c = texture(uTex, vT).rgb * 2.; float l = dot(c, vec3(.3, .59, .11)); o = vec4(c * max(l - 1.05, 0.) / max(l, .001) * .5, 1.); }
       else if(uPass == 1 || uPass == 2){ vec2 d = uPass == 1 ? vec2(uPx.x, 0.) : vec2(0., uPx.y); vec3 c = vec3(0.); float w = 0.;
         for(int i = -6; i <= 6; i++){ float k = exp(-float(i * i) / 14.); c += texture(uTex, vT + d * float(i) * 1.6).rgb * k; w += k; } o = vec4(c / w, 1.); }
       else { vec4 s = texture(uTex, vT); float coc = clamp(abs(s.a - uFocus) * uAper, 0., 1.) * 14.; vec3 c = s.rgb; float w = 1.;
         if(coc > .6) for(int i = 0; i < 20; i++){ float a = float(i) * 2.39996, r = sqrt((float(i) + .5) / 20.) * coc; vec4 t = texture(uTex, vT + vec2(cos(a), sin(a)) * r * uPx);
           float k = step(.3, clamp(abs(t.a - uFocus) * uAper, 0., 1.) * 14. / max(r, .5)); c += t.rgb * k; w += k; }
-        c = c / w * 2. + texture(uBloom, vT).rgb * 1.5; c *= uExpo; vec2 v = vT - .5; c *= 1. - dot(v, v) * .75;
+        c = c / w * 2. + texture(uBloom, vT).rgb * 1.6; c *= uExpo; vec2 v = vT - .5; c *= 1. - dot(v, v) * .75;
         c = aces(c * uTint); c = pow(c, vec3(1. / 2.2)); c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.08); c = (c - .5) * 1.05 + .5;
         c += (h2(vT * vec2(1080., 1920.) + uTime * 61.) - .5) * .035; o = vec4(c * uFade, 1.); }
     }`;
