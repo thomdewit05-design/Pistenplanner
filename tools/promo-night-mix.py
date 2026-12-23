@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Zet de donkere 3D-film in elkaar: afwerking, overgangen, teksten en geluid.
+
+  ~/bl/v/bin/python tools/promo-night-mix.py <map met EXR> <map met tekst-PNG's> <uit.mp4> [muziek.wav]     Omgeving: SIZE=1080, STEP=1 (3 = proef: elk derde beeld staat dan 3 keer)
+"""
+import os, subprocess, sys
+import cv2, numpy as np
+from concurrent.futures import ThreadPoolExecutor
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from promo_night_grade import grade, load
+ex, tx, out = sys.argv[1:4]; mus = sys.argv[4] if len(sys.argv) > 4 else None; FPS = 30; W = int(os.environ.get("SIZE", 1080)); H = W * 16 // 9; STEP = int(os.environ.get("STEP", 1)); cv2.setNumThreads(1)
+SH = [("p0", 72), ("m1", 114), ("m2", 90), ("p1", 288), ("m3", 132)]; F = [(g, i, n) for g, n in SH for i in range(n)]
+def zoomblur(x, k):                                         # naar voren schieten: uitgesmeerd vanuit het midden
+    h, w = x.shape[:2]; o = 0; n = 14
+    for j in range(n): s = 1 + k * j / n; M = np.float32([[s, 0, w / 2 * (1 - s)], [0, s, h * .45 * (1 - s)]]); o = o + cv2.warpAffine(x, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    return o / n
+def one(k):
+    g, i, n = F[k]; x = load(f"{ex}/{g}-{i // STEP * STEP:04d}.exr"); e = n - 1 - i
+    if g == "m2" and e < 9: u = (1 - e / 9) ** 2; x = zoomblur(x, .9 * u) * (1 + 1.6 * u) + np.array([.55, .30, .05]) * u ** 2       # de route in duiken
+    if g == "p1" and i < 8: u = (1 - i / 8) ** 2; x = zoomblur(x, .55 * u) + np.array([.9, .5, .1]) * u ** 2
+    if g == "p1" and e < 8: u = (1 - e / 8) ** 2; x = x * (1 + 1.2 * u) + np.array([.9, .5, .16]) * u
+    if g == "m3" and i < 12: u = (1 - i / 12) ** 2; x = zoomblur(x, .35 * u) + np.array([.9, .5, .16]) * u
+    if g == "p0": x = x * min(1, (i + 3) / 8) * min(1, e / 5)
+    if g == "m1": x = x * min(1, (i + 2) / 8)
+    y = grade(x, k, (W, H)).astype(np.float32); t = cv2.imread(f"{tx}/{k:04d}.png", cv2.IMREAD_UNCHANGED)
+    if t is not None:
+        if t.shape[1] != W: t = cv2.resize(t, (W, H), interpolation=cv2.INTER_AREA)
+        a = t[:, :, 3:].astype(np.float32) / 255; y = y * (1 - a) + t[:, :, 2::-1] * a
+    return np.clip(y + .5, 0, 255).astype(np.uint8).tobytes()
+if __name__ == "__main__":
+    c = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-"] + (["-i", mus, "-c:a", "aac", "-b:a", "192k", "-shortest"] if mus else [])
+    p = subprocess.Popen(c + ["-c:v", "libx264", "-preset", "slow", "-crf", "15", "-maxrate", "24M", "-bufsize", "48M", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-vf", "scale=out_color_matrix=bt709", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
+    with ThreadPoolExecutor(4) as q:
+        for b in range(0, len(F), 24): [p.stdin.write(x) for x in q.map(one, range(b, min(b + 24, len(F))))]
+    p.stdin.close(); sys.exit(p.wait())

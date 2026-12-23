@@ -1,6 +1,7 @@
 // Maakt de promovideo van store/video/promo.html: elk beeld apart vastgelegd, daarna met ffmpeg tot een MP4.
 //   node tools/promo-video.mjs [taal, standaard en]                 de hele video naar store/video/skipilot-promo-<taal>.mp4
 //   PAGE=promo-tiktok node tools/promo-video.mjs en                 de TikTok-versie (promo-tiktok.html)
+//   node tools/promo-video.mjs en --alpha <map>                    alleen de tekst, doorzichtig (promo-night)
 //   node tools/promo-video.mjs en --stills 1.5,4,6.5 <map>          losse beelden op die tijdstippen (om na te kijken)
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -26,7 +27,11 @@ await p.goto(`http://localhost:${PORT}/store/video/${PAGE}.html?l=${lang}${CUT ?
 const missing = await p.evaluate(() => document.body.dataset.missing || "");
 if(missing){ console.log("ontbrekende afbeeldingen:" + missing); await browser.close(); server.close(); process.exit(1); }
 const DUR = await p.evaluate(() => DUR);
-if(stills){
+if(process.argv[3] === "--alpha"){                        // alleen de tekstlaag, doorzichtig: losse PNG's (promo-night)
+  const out = resolve(process.argv[4]), n = Math.round(DUR * FPS); await mkdir(out, {recursive:true});
+  for(let i = 0; i < n; i++){ await p.evaluate(t => seek(t), i / FPS); await p.screenshot({path:join(out, `${String(i).padStart(4, "0")}.png`), omitBackground:true}); }
+  console.log(`${n} beelden in ${out}`);
+} else if(stills){
   const out = resolve(process.argv[5] || "."); await mkdir(out, {recursive:true});
   for(const t of stills){ await p.evaluate(t => seek(t), t); await p.screenshot({path:join(out, `still-${String(t).padStart(5, "0")}.jpg`), type:"jpeg", quality:80}); }
   console.log(`${stills.length} beelden in ${out}`);
