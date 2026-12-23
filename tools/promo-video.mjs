@@ -34,7 +34,11 @@ if(stills){
   const dir = join(ROOT, "store/video/.frames"); await rm(dir, {recursive:true, force:true}); await mkdir(dir, {recursive:true});
   // BLUR=2: twee keer zoveel beelden vastleggen en per twee mengen tot FPS: echte bewegingsonscherpte (voor de merkfilm)
   const BLUR = Math.max(1, +process.env.BLUR || 1), CAP = FPS * BLUR, n = Math.round(DUR * CAP);
-  for(let i = 0; i < n; i++){ await p.evaluate(t => seek(t), i / CAP); await p.screenshot({path:join(dir, `f${String(i).padStart(5, "0")}.jpg`), type:"jpeg", quality:95}); if(i % 150 === 0) console.log(`${i}/${n}`); }
+  // JOBS=3: met meer browsers tegelijk opnemen, elk neemt om de beurt een beeld (alleen als een beeld niet van het vorige afhangt)
+  const JOBS = Math.max(1, +process.env.JOBS || 1), more = await Promise.all(Array.from({length:JOBS - 1}, () => chromium.launch())); let next = 0;
+  const pages = [p, ...await Promise.all(more.map(async b => { const q = await (await b.newContext({viewport:{width:1080, height:1920}, deviceScaleFactor:1})).newPage(); q.on("pageerror", e => { console.log("fout in de pagina:", e.message); process.exitCode = 1; }); await q.goto(p.url()); await q.waitForFunction(() => document.body.dataset.ready === "1"); return q; }))];
+  await Promise.all(pages.map(async p => { while(next < n){ const i = next++; await p.evaluate(t => seek(t), i / CAP); await p.screenshot({path:join(dir, `f${String(i).padStart(5, "0")}.jpg`), type:"jpeg", quality:95}); if(i % 150 === 0) console.log(`${i}/${n}`); } }));
+  await Promise.all(more.map(b => b.close()));
   const mp4 = join(ROOT, `store/video/skipilot-${PAGE}${CUT === "short" ? (PAGE === "promo-one" ? "12" : "15") : ""}-${lang}.mp4`);
   const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(CAP), "-i", join(dir, "f%05d.jpg"), ...(BLUR > 1 ? ["-vf", `tmix=frames=${BLUR},fps=${FPS}`] : []), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", process.env.CRF || "18", "-preset", "slow", "-movflags", "+faststart", mp4], {stdio:"inherit"});
   await rm(dir, {recursive:true, force:true});
