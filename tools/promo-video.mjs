@@ -40,7 +40,7 @@ if(stills){
   await Promise.all(pages.map(async p => { while(next < n){ const i = next++; await p.evaluate(t => seek(t), i / CAP); await p.screenshot({path:join(dir, `f${String(i).padStart(5, "0")}.jpg`), type:"jpeg", quality:95}); if(i % 150 === 0) console.log(`${i}/${n}`); } }));
   await Promise.all(more.map(b => b.close()));
   const mp4 = join(ROOT, `store/video/skipilot-${PAGE}${CUT === "short" ? (PAGE === "promo-one" ? "12" : "15") : ""}-${lang}.mp4`);
-  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(CAP), "-i", join(dir, "f%05d.jpg"), ...(BLUR > 1 ? ["-vf", `tmix=frames=${BLUR},fps=${FPS}`] : []), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", process.env.CRF || "18", "-preset", "slow", "-movflags", "+faststart", mp4], {stdio:"inherit"});
+  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(CAP), "-i", join(dir, "f%05d.jpg"), ...(BLUR > 1 ? ["-vf", `tmix=frames=${BLUR},fps=${FPS}`] : []), "-c:v", "libx264", "-pix_fmt", "yuv420p", ...(process.env.RATE ? ["-b:v", process.env.RATE + "M", "-maxrate", process.env.RATE * 1.5 + "M", "-bufsize", process.env.RATE * 2 + "M"] : ["-crf", process.env.CRF || "18"]),   /* RATE=20: vaste datasnelheid (Mbit/s), nodig bij veel korrel */ "-preset", "slow", "-movflags", "+faststart", mp4], {stdio:"inherit"});
   await rm(dir, {recursive:true, force:true});
   if(r.status !== 0){ console.log("ffmpeg mislukt"); process.exitCode = 1; } else console.log(mp4);
 }
