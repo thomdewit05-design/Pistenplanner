@@ -10,7 +10,7 @@
 <script src="kit.js"></script><script>
 // [begin, eind, tekst, kleur, grootte, hoogte]
 const L = [[.04, 2.15, "Which way\ndown?", "#fff", 148, 330], [2.98, 3.70, "The blues.", "#6FAEFF", 158, 330], [3.72, 4.44, "The reds.", "#FF6B63", 158, 330], [4.46, 5.12, "The blacks.", "#fff", 158, 330], [5.14, 6.14, "The lifts.", "#FFE2A6", 158, 330],
-  [6.5, 8.45, "One route.\nYours.", "#FFC04A", 148, 300], [9.75, 11.7, "Blue.", "#6FAEFF", 190, 330], [12.3, 13.0, "Red.", "#FF6B63", 190, 330], [14.6, 16.1, "Black.", "#fff", 190, 330], [16.95, 18.5, "Home.", "#FFC04A", 190, 330]];
+  [6.5, 8.45, "One route.\nYours.", "#FFC04A", 140, 205], [9.75, 11.7, "Blue.", "#6FAEFF", 190, 330], [12.3, 13.0, "Red.", "#FF6B63", 190, 330], [14.6, 16.1, "Black.", "#fff", 190, 330], [16.95, 18.5, "Home.", "#FFC04A", 190, 330]];
 const els = L.map(([a, b, s, c, z, y]) => { const d = document.createElement("div"); d.className = "l"; d.style.cssText = `top:${y}px;font-size:${z}px;color:${c}`; d.innerHTML = s.split("\n").map(r => r.split(" ").map(w => `<span>${w}</span>`).join(" ")).join("\n"); $("lines").append(d); return [...d.querySelectorAll("span")]; });
 const show = (e, k, o, dy = 34) => { e.style.opacity = k * (1 - o); e.style.transform = `translateY(${(1 - k) * dy - o * 16}px) scale(${lerp(.965, 1, k)})`; e.style.filter = k < 1 || o > 0 ? `blur(${((1 - k) * 14 + o * 9).toFixed(2)}px)` : "none"; };
 boot(23.2, t => {
