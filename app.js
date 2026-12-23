@@ -2655,9 +2655,12 @@ async function gSeal(obj, code = G.code){
   const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv}, k.key, new TextEncoder().encode(JSON.stringify(obj))));
   return JSON.stringify({e:2, iv:b64(iv), c:b64(ct)});
 }
-async function gOpen(raw){
+// Oudere versies stuurden hun aanmelding onversleuteld naar het oude kanaal. Daarvan nemen we alleen aan- en afmelden aan (een naam);
+// posities, routes en berichten tellen uitsluitend versleuteld.
+async function gOpen(raw, topic){
   const m = JSON.parse(raw), k = await gKeys();
-  if(m.e !== 2) return k.key ? null : m;   // op het versleutelde kanaal alleen versleutelde berichten
+  if(m.e !== 2){ if(!k.key) return m;
+    return G.code && topic === gTopic() && m.v === 1 && m.id && (m.t === "hello" || m.t === "bye") ? {v:1, id:m.id, name:m.name, ts:m.ts, t:m.t} : null; }
   if(!k.key) return null;
   try{ return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64(m.iv)}, k.key, unb64(m.c)))); }catch(e){ return null; }
 }
@@ -2677,18 +2680,29 @@ async function gConnect(){
   G.es?.close();
   G.members = new Map();
   G.conn = "Verbinden…"; renderGroup();
-  const topic = (await gKeys()).topic || gTopic();
+  const k = await gKeys(); if(!G.code) return;
+  const topic = k.topic ? k.topic + "," + gTopic() : gTopic();   // ook het oude kanaal: daar melden oudere versies zich aan
   const es = new EventSource(`${NTFY}${topic}/sse?since=3h`);
   G.es = es;
-  es.onopen = () => { G.conn = ""; renderGroup(); };
+  es.onopen = () => { G.conn = ""; renderGroup(); gHello(); };
   es.onerror = () => { G.conn = navigator.onLine ? "Verbinding met de groep herstellen…" : "Geen internet. Je ziet de groep weer zodra je verbinding hebt."; renderGroup(); };
   es.onmessage = async ev => {
-    let m, d; try{ m = JSON.parse(ev.data); if(m.event !== "message") return; d = await gOpen(m.message); if(!d) return; d.srv = m.time * 1000; }catch(e){ return; }
+    let m, d; try{ m = JSON.parse(ev.data); if(m.event !== "message") return; d = await gOpen(m.message, m.topic); if(!d) return; d.srv = m.time * 1000; }catch(e){ return; }
     if(!d || d.v !== 1 || !d.id) return;
     gHandle(d);
   };
 }
+// Je aanmelding: één keer per groep en per sessie. Kwam hij niet aan (geen bereik, dienst overbelast), dan opnieuw zodra de verbinding er is.
+async function gHello(){
+  if(!G.code || G.helloOk === G.code || G.helloBusy) return;
+  G.helloBusy = true; const code = G.code, ok = await gSend({t:"hello"}); G.helloBusy = false;
+  if(ok && G.code === code) G.helloOk = code;
+}
 function gHandle(d){
+  // iemand meldt zich net aan: kort laten weten dat jij er ook bent, zodat de nieuwkomer iedereen ziet (ook wie geen positie deelt).
+  // Op "here" volgt geen antwoord, dus geen kettingreactie; meerdere aanmeldingen tegelijk krijgen samen één antwoord.
+  if(d.t === "hello" && d.id !== G.id && G.code && Date.now() - (d.srv || d.ts || 0) < 60000 && sentToday() <= POS_DAILY_SOFT){
+    clearTimeout(G.hereTimer); G.hereTimer = setTimeout(() => gSend({t:"here"}), 500 + Math.random() * 1500); }
   if(d.t === "msg" || d.t === "meet") groupExtra(d);
   if(d.t === "bye"){ G.members.delete(d.id); drawMembers(); renderGroup(); return; }
   if(d.id !== G.id){
@@ -2833,14 +2847,14 @@ function gDrawQr(){ try{ const qr = qrcode(0, "M"); qr.addData(gUrl()); qr.make(
 function gStart(code){
   const name = $("gName").value.trim();
   if(!name){ toast("Vul eerst je naam in."); $("gName").focus(); return; }
-  G.name = name; G.code = code.toUpperCase(); G.plan = null; G.planTs = 0; G.lastPos = null; G.adoptAfter = 0; gSave();   // net meegedaan: het lopende plan van de groep geldt
-  gConnect(); gSend({t:"hello"}); renderGroup(); gDrawQr(); drawMembers();
+  G.name = name; G.code = code.toUpperCase(); G.plan = null; G.planTs = 0; G.lastPos = null; G.adoptAfter = 0; G.helloOk = null; gSave();   // net meegedaan: het lopende plan van de groep geldt
+  gConnect(); gHello(); renderGroup(); gDrawQr(); drawMembers();
   if(G.sharePos && S.watch == null) startWatch();
 }
 function gLeave(){
   gSend({t:"bye"});   // gSend houdt de code zelf vast, dus het afscheid gaat versleuteld naar het goede kanaal
-  G.es?.close(); G.es = null;
-  G.code = null; G.members = new Map(); G.plan = null; S.planBy = null; gSave();
+  G.es?.close(); G.es = null; clearTimeout(G.hereTimer);
+  G.code = null; G.helloOk = null; G.members = new Map(); G.plan = null; S.planBy = null; gSave();
   drawMembers(); renderGroup(); update(); toast("Je hebt de groep verlaten.");
 }
 // Een uitnodigingslink doet je niet vanzelf meedoen: eerst vragen, met de keuze om je positie te delen.
@@ -2877,7 +2891,7 @@ $("gCopy").onclick = async () => { try{ await navigator.clipboard.writeText(gUrl
 $("gShare").onclick = () => shareInvite();
 document.addEventListener("keydown", e => { if(e.key==="Escape" && !$("group").hidden) $("group").hidden = true; });
 setInterval(() => { if(G.code){ drawMembers(); if(!$("group").hidden) renderGroup(); } }, 30000);
-window.addEventListener("online", () => { if(G.code && G.es?.readyState === 2) gConnect(); });
+window.addEventListener("online", () => { if(G.code && G.es?.readyState === 2) gConnect(); gHello(); });
 
 // ================= route tekenen =================
 const wpsOut = () => S.wps.map(w => w.k === "p" ? ["p", w.ei] : ["n", w.n]);
