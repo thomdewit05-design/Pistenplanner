@@ -1,5 +1,5 @@
 // Service worker: app en kaartdata offline beschikbaar, satelliettegels die je bekeken hebt ook.
-const VERSION = "v137";
+const VERSION = "v138";
 // De pistedata van gedownloade gebieden staat in een eigen opslag met een vaste naam: een update van de app wist ze niet.
 // (Nieuwe kaartgegevens krijgen een ander adres, ?d7 in plaats van ?d6, en komen er dus vanzelf naast.)
 const SHELL = `shell-${VERSION}`, DATA = "data-1", TILES = "tiles-v1";

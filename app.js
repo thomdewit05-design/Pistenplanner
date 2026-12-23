@@ -1327,7 +1327,15 @@ function voiceFor(l){
 // Android-app: de WebView kan niet spreken; daar praat de spraakfunctie van Android (plug-in TextToSpeech)
 const ANDROID_APP = window.PP_STORE === "android";
 const nativeCall = (plugin, method, opts) => window.Capacitor.nativePromise(plugin, method, opts || {});
+// iPhone-app: de stem komt uit de app zelf (NavPlugin.swift) en niet uit de webweergave. Die is niet te horen met de telefoon
+// op slot of in je zak, en ook niet met de beltoon uit. De app zegt de afslagen zelf, ook op de achtergrond.
+const IOS_APP = window.PP_STORE === "ios" && !!window.Capacitor?.nativePromise;
+let IOS_VOICE = false;
+const voiceNative = (m, o) => IOS_APP ? nativeCall("Nav", m, o).catch(() => null) : Promise.resolve(null);
+const voiceOpts = () => ({lang:SPEECH_LANGS[voiceLang()], name:S.voiceName || ""});
+const voiceTell = () => voiceNative("voice", {on:!!S.voice, ...voiceOpts()}).then(r => { if(r?.ok) IOS_VOICE = true; });
 function hush(){
+  if(IOS_VOICE){ voiceNative("hush"); return; }
   if(ANDROID_APP){ nativeCall("TextToSpeech", "stop").catch(() => {}); return; }
   try{ window.speechSynthesis?.cancel?.(); }catch(e){}
 }
@@ -1343,11 +1351,13 @@ function say(text, force){
       nativeCall("TextToSpeech", "speak", {text:trTo(text, l), lang:SPEECH_LANGS[l], rate:1.0, pitch:1.0, volume:1.0, category:"playback"}).catch(() => {}));
     return;
   }
+  if(IOS_VOICE){ voiceNative("speak", {text:trTo(text, voiceLang()), ...voiceOpts()}); return; }
   if(!("speechSynthesis" in window)) return;
   try{ const l = voiceLang(), u = new SpeechSynthesisUtterance(trTo(text, l)); u.lang = SPEECH_LANGS[l]; u.rate = 1.02;
        const v = voiceFor(l); if(v) u.voice = v;
        speechSynthesis.cancel(); speechSynthesis.speak(u); }catch(e){}
 }
+const stepSay = s => `${uc(s.say)}${s.t!=="w" ? ", " + km(s.len).replace("km","kilometer").replace(" m"," meter") : ""}.`;
 function speak(text){
   say(text);
 }
@@ -1525,9 +1535,11 @@ function updateNav(){
   } else nw.hidden = true;
   document.querySelector(`ol.steps li[data-i="${ns.i}"]`)?.classList.add("current");
   // gesproken aanwijzingen
-  if(S.spoken.step !== ns.i){ S.spoken.step = ns.i; speak(`${uc(s.say)}${s.t!=="w" ? ", " + km(s.len).replace("km","kilometer").replace(" m"," meter") : ""}.`); }
-  else if(nx && ns.rem < ANNOUNCE_AT && S.spoken.pre !== ns.i){ S.spoken.pre = ns.i; speak(`Over ${Math.round(ns.rem/10)*10} meter: ${nx.say}.`); }
-  else if(!nx && ns.rem < 30 && S.spoken.pre !== ns.i){ S.spoken.pre = ns.i; speak("Je bent op je bestemming."); arrived(); }
+  // in de iPhone-app zegt NavPlugin.swift de afslagen zelf (ook met het scherm uit); dan hier niet nog een keer
+  const own = !(IOS_VOICE && liveSig != null);
+  if(S.spoken.step !== ns.i){ S.spoken.step = ns.i; if(own) speak(stepSay(s)); }
+  else if(nx && ns.rem < ANNOUNCE_AT && S.spoken.pre !== ns.i){ S.spoken.pre = ns.i; if(own) speak(`Over ${Math.round(ns.rem/10)*10} meter: ${nx.say}.`); }
+  else if(!nx && ns.rem < 30 && S.spoken.pre !== ns.i){ S.spoken.pre = ns.i; if(own) speak("Je bent op je bestemming."); arrived(); }
 }
 function toggleFollow(){
   setTimeout(renderSpeedo, 0);
@@ -1734,15 +1746,19 @@ const watchSave = () => { try{ localStorage.setItem("pp-watch", JSON.stringify(W
 let liveSig = null;
 function navLive(){
   if(!S.follow || !S.steps.length){ if(liveSig){ liveSig = null; navNative("stop"); } return; }
-  if(liveSig === S.sig) return;    // dezelfde route: de plug-in rekent zelf verder
-  liveSig = S.sig;
+  const sig = S.sig + "|" + voiceLang();
+  if(liveSig === sig) return;    // dezelfde route: de plug-in rekent zelf verder
+  liveSig = sig;
+  const vl = voiceLang();
   const steps = S.steps.map((s, i) => {
     const nx = S.steps[i+1];
     return {line:s.line.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]), title:tr(s.title), min:s.min, len:s.len,
       next:nx ? uc(tr(nx.say)) : tr("Je bent er bijna"), icon:SF_ICON[nx ? nx.icon : "flag"] || "arrow.up",
-      badge:s.t === "r" ? s.e.ref || "" : "", color:s.t === "r" ? s.color : "#14202B"};
+      badge:s.t === "r" ? s.e.ref || "" : "", color:s.t === "r" ? s.color : "#14202B",
+      // wat de stem zegt, al in de taal van de stem; 99990 vervangt de app door de afstand van dat moment
+      say:trTo(stepSay(s), vl), pre:nx ? trTo(`Over 99990 meter: ${nx.say}.`, vl) : ""};
   });
-  navNative("start", {steps, dest:tr(S.to != null ? nodeLabel(S.to) : ""), lang:LANG, tap:S.watchTap, pre:WATCH.pre, strong:WATCH.strong, bg:WATCH.bg});
+  navNative("start", {steps, voice:{on:!!S.voice, ...voiceOpts()}, announce:ANNOUNCE_AT, arrive:trTo("Je bent op je bestemming.", vl), dest:tr(S.to != null ? nodeLabel(S.to) : ""), lang:LANG, tap:S.watchTap, pre:WATCH.pre, strong:WATCH.strong, bg:WATCH.bg});
 }
 
 // Apple Watch: weer en lifttijden, je groep en de noodgegevens. De Watch rekent niets zelf; hij toont wat hier wordt samengesteld.
@@ -1951,7 +1967,7 @@ document.querySelectorAll("#gear button").forEach(b => b.onclick = () => { S.boa
 $("free").onchange = e => { S.free = e.target.checked; update(); };
 $("down").onchange = e => { S.down = e.target.checked; update(); };
 function setVoice(on, from){
-  S.voice = on; if(!on) hush(); save(); syncVoice();
+  S.voice = on; if(!on) hush(); save(); syncVoice(); voiceTell();
   if(from === "nav"){ toast(on ? "Gesproken aanwijzingen aan." : "Gesproken aanwijzingen uit."); if(on) say("Gesproken aanwijzingen aan.", true); }
 }
 function syncVoice(){
@@ -1974,11 +1990,11 @@ function fillVoices(){
 if("speechSynthesis" in window) speechSynthesis.addEventListener?.("voiceschanged", fillVoices);
 $("voice").onchange = e => setVoice(e.target.checked);
 $("navVoice").onclick = () => setVoice(!S.voice, "nav");
-$("voiceLangSel").onchange = e => { S.voiceLang = e.target.value; S.voiceName = ""; save(); syncVoice(); };
-$("voicePick").onchange = e => { S.voiceName = e.target.value; save(); };
+$("voiceLangSel").onchange = e => { S.voiceLang = e.target.value; S.voiceName = ""; save(); syncVoice(); voiceTell(); navLive(); };
+$("voicePick").onchange = e => { S.voiceName = e.target.value; save(); voiceTell(); };
 $("adPrivacy").onclick = () => window.ppAds?.native?.privacy();
 $("voiceTest").onclick = () => say("Over 200 meter: neem de stoeltjeslift.", true);
-syncVoice();
+syncVoice(); voiceTell();
 $("fitAreaBtn").onclick = () => { $("layerMenu").hidden = true; fitArea(); };
 $("fitRouteBtn").onclick = fitRoute;
 

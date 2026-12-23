@@ -5,6 +5,7 @@ import UIKit
 import StoreKit
 import WatchConnectivity
 import HealthKit
+import AVFoundation
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
@@ -14,7 +15,7 @@ import ActivityKit
 // (ook op de achtergrond) uit waar je bent en hoe ver de volgende aanwijzing is. Geeft ook opdrachten van Siri door.
 // Vanuit de webapp: Capacitor.nativePromise("Nav", "start" | "stop" | "pending", {...}).
 @objc(NavPlugin)
-public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
+public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, AVSpeechSynthesizerDelegate {
     public let identifier = "NavPlugin"
     public let jsName = "Nav"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -26,7 +27,10 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
         CAPPluginMethod(name: "day", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "health", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "battery", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "watch", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "watch", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "voice", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "speak", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "hush", returnType: CAPPluginReturnPromise)
     ]
     static let actionKey = "pp-siri-action"
     static let actionNote = Notification.Name("ppSiriAction")
@@ -36,6 +40,7 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
         let title: String, next: String, icon: String
         let min: Double, len: Double
         let badge: String?, color: String?
+        let say: String, pre: String   // wat de stem zegt aan het begin van de stap en vlak voor de afslag
     }
     private var steps: [Step] = []
     private var idx = 0
@@ -74,13 +79,17 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
             return Step(line: line, title: s["title"] as? String ?? "", next: s["next"] as? String ?? "",
                         icon: s["icon"] as? String ?? "arrow.up",
                         min: (s["min"] as? NSNumber)?.doubleValue ?? 0, len: (s["len"] as? NSNumber)?.doubleValue ?? 0,
-                        badge: s["badge"] as? String, color: s["color"] as? String)
+                        badge: s["badge"] as? String, color: s["color"] as? String,
+                        say: s["say"] as? String ?? "", pre: s["pre"] as? String ?? "")
         }
         guard !list.isEmpty else { return call.reject("Geen stappen") }
         let d = call.getString("dest") ?? "", l = call.getString("lang") ?? "nl", t = call.getBool("tap") ?? true
         let pr = call.getBool("pre") ?? true, strong = call.getBool("strong") ?? false
         let bg = call.getBool("bg") ?? true
+        let v = call.getObject("voice"), ann = call.getDouble("announce") ?? 120, arr = call.getString("arrive") ?? ""
         DispatchQueue.main.async {
+            if let v = v { self.readVoice(on: v["on"] as? Bool, lang: v["lang"] as? String, name: v["name"] as? String) }
+            self.announceAt = ann; self.arriveText = arr; self.spokenStep = -1; self.spokenPre = -1
             self.steps = list; self.idx = 0; self.lastKey = nil; self.alerted = -1; self.preAlerted = -1; self.offRoute = false
             self.dest = d; self.lang = l; self.tap = t; self.pre = pr
             WatchLink.shared.send(["hapt": ["on": t, "pre": pr, "strong": strong, "bg": bg]])
@@ -104,6 +113,76 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
             WatchLink.shared.send(["nav": [String: Any]()])
             call.resolve()
         }
+    }
+
+    // ---------- gesproken aanwijzingen ----------
+    // De stem van iOS zelf, niet die van de webweergave: zo hoor je de aanwijzingen ook met de telefoon op slot of in je zak
+    // en met de beltoon uit. Muziek gaat even zachter en komt daarna terug.
+    // Vanuit de webapp: Capacitor.nativePromise("Nav", "voice", {on, lang, name}) | "speak", {text, lang, name} | "hush".
+    private lazy var synth: AVSpeechSynthesizer = { let s = AVSpeechSynthesizer(); s.delegate = self; return s }()
+    private var voiceOn = true, voiceLang = "nl-NL", voiceName = ""
+    private var announceAt = 120.0, arriveText = ""
+    private var spokenStep = -1, spokenPre = -1
+    private var waiting = 0         // zinnen die nog uitgesproken moeten worden
+
+    private func readVoice(on: Bool?, lang: String?, name: String?) {
+        if let on = on { voiceOn = on }
+        if let l = lang, !l.isEmpty { voiceLang = l }
+        if let n = name { voiceName = n }
+    }
+    private func pickVoice() -> AVSpeechSynthesisVoice? {
+        let pre = String(voiceLang.prefix(2)).lowercased()
+        let all = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.lowercased().hasPrefix(pre) }
+        if !voiceName.isEmpty, let v = all.first(where: { voiceName == $0.name || voiceName.hasPrefix($0.name + " ") }) { return v }
+        return AVSpeechSynthesisVoice(language: voiceLang) ?? all.first
+    }
+    private func sayText(_ text: String) {
+        guard !text.isEmpty else { return }
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
+        try? session.setActive(true)
+        // loopt de stem achter, dan gaat de nieuwste aanwijzing voor
+        if waiting >= 2 { synth.stopSpeaking(at: .immediate); waiting = 0 }
+        let u = AVSpeechUtterance(string: text)
+        u.voice = pickVoice()
+        u.rate = AVSpeechUtteranceDefaultSpeechRate
+        waiting += 1
+        synth.speak(u)
+    }
+    private func quiet() {
+        synth.stopSpeaking(at: .immediate)
+        waiting = 0
+    }
+    private func spoken() {
+        DispatchQueue.main.async {
+            self.waiting = max(0, self.waiting - 1)
+            // klaar: andere apps (muziek) weer op volle sterkte
+            if self.waiting == 0 && !self.synth.isSpeaking {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            }
+        }
+    }
+    public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { spoken() }
+    public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { spoken() }
+
+    @objc func voice(_ call: CAPPluginCall) {
+        let on = call.getBool("on"), l = call.getString("lang"), n = call.getString("name")
+        DispatchQueue.main.async {
+            self.readVoice(on: on, lang: l, name: n)
+            if !self.voiceOn { self.quiet() }
+            call.resolve(["ok": true])
+        }
+    }
+    @objc func speak(_ call: CAPPluginCall) {
+        let t = call.getString("text") ?? "", l = call.getString("lang"), n = call.getString("name")
+        DispatchQueue.main.async {
+            self.readVoice(on: nil, lang: l, name: n)
+            self.sayText(t)
+            call.resolve(["ok": true])
+        }
+    }
+    @objc func hush(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { self.quiet(); call.resolve() }
     }
 
     // Vanuit de webapp: extra onderdelen voor de Apple Watch (weer, groep, noodgegevens, instellingen), of een trilsignaal om te oefenen.
@@ -282,12 +361,24 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
 
     private func push(_ loc: CLLocation?, force: Bool = false) {
         guard !steps.isEmpty else { return }
-        var dist = steps[idx].len, frac = 1.0, off = false
+        var dist = steps[idx].len, frac = 1.0, off = false, found = false
         if let loc = loc {
             if let r = locate(loc.coordinate) {
-                idx = r.i; dist = r.rem
+                idx = r.i; dist = r.rem; found = true
                 frac = steps[idx].len > 0 ? min(1, r.rem / steps[idx].len) : 0
             } else if loc.horizontalAccuracy >= 0 && loc.horizontalAccuracy < 60 { off = true }   // ver van de lijn, met een bruikbare positie
+        }
+        // gesproken aanwijzingen: aan het begin van een stap, vlak voor de afslag en bij aankomst (zelfde momenten als in app.js)
+        let lastStep = idx == steps.count - 1
+        if spokenStep != idx {
+            spokenStep = idx
+            if voiceOn { sayText(steps[idx].say) }
+        } else if found && !lastStep && dist < announceAt && spokenPre != idx {
+            spokenPre = idx
+            if voiceOn { sayText(steps[idx].pre.replacingOccurrences(of: "99990", with: String(Int((dist / 10).rounded()) * 10))) }
+        } else if found && lastStep && dist < 30 && spokenPre != idx {
+            spokenPre = idx
+            if voiceOn { sayText(arriveText) }
         }
         let key = [idx, Int(dist / 10)], now = Date()
         // niet vaker dan nodig: bij een nieuwe stap of 10 m verschil, hooguit elke 2 seconden
