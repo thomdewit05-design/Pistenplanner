@@ -247,17 +247,19 @@ LEN = 420.; ds = .25; SS = np.arange(-30, LEN, ds)
 def track():
     s = SS; ph = .52 * np.sin(s * tau / 88 + .4) * np.clip(s / 30 + .4, 0, 1) + .22 * np.sin(s * tau / 41 + 2.); ph *= 1 - .65 * np.exp(-((s - 152) / 26) ** 2) - .5 * np.exp(-((s - 330) / 30.) ** 2)
     sl = .26 + .07 * np.sin(s / 23.) + .30 * (1 / (1 + np.exp(-(s - 146) / 1.6)) - 1 / (1 + np.exp(-(s - 196) / 9))) - .34 * np.exp(-((s - 139) / 6.5) ** 2) - .20 / (1 + np.exp(-(s - 300) / 9)); x = np.cumsum(np.cos(ph)) * ds; y = np.cumsum(np.sin(ph)) * ds; z = -np.cumsum(sl) * ds; return np.stack([x, y, z], 1), ph
-def close(route_on):
-    T, ph = track(); K = cKDTree(T[:, :2]); at = lambda s: np.array([np.interp(s, SS, T[:, i]) for i in range(3)]); hd = lambda s: float(np.interp(s, SS, ph)); wd = lambda s: 8.5 - 3.4 * np.exp(-((s - 232) / 24.) ** 2) + 5 / (1 + np.exp(-(s - 312) / 6))
-    rock = lambda s: np.exp(-((s - 232) / 24.) ** 4)
+def close(route_on, CF={}):
+    """CF: wd, rock, carve, trees, sky, haze, marks, gold, lift, hut, extra; alles leeg = de afdaling van deze film"""
+    T, ph = CF.get("track", track)(); K = cKDTree(T[:, :2]); at = lambda s: np.array([np.interp(s, SS, T[:, i]) for i in range(3)]); hd = lambda s: float(np.interp(s, SS, ph)); wd = CF.get("wd") or (lambda s: 8.5 - 3.4 * np.exp(-((s - 232) / 24.) ** 2) + 5 / (1 + np.exp(-(s - 312) / 6)))
+    rock = CF.get("rock") or (lambda s: np.exp(-((s - 232) / 24.) ** 4))
     def crag(rg, e, n1, n2, q):                               # rotswand: oplopend in richels, met scherpe ribben
         m = rg > .02; o = np.zeros(len(e)); q = q[m]; rb = 1 - 2 * np.abs(fbm(q[:, 0] / 3.4, q[:, 1] / 3.4, 51, 4) - .5); rs = rg[m] * np.clip((e[m] - .4 - 2.2 * (rb - .75)) / 6.5, 0, 1) ** .75 * (7 + 13 * n1[m]); h = rs / 1.9 + .9 * n2[m]; fr = h - np.floor(h); st = (np.floor(h) + np.clip((fr - .55) / .45, 0, 1) ** 1.5 - .9 * n2[m]) * 1.9; o[m] = np.maximum(0, .8 * st + .2 * rs) * np.clip(rs / 1.2, 0, 1) + np.clip(rs / 2, 0, 1) * .7 * (rb - .6); o[m] *= np.clip((e[m] - .5) / 1.2, 0, 1); return o
     def field(x, y):
         x, y = np.asarray(x, float), np.asarray(y, float); q = np.stack([x.ravel(), y.ravel()], 1); d, i = K.query(q); c, sn = np.cos(ph[i]), np.sin(ph[i]); l = (-(q[:, 0] - T[i, 0]) * sn + (q[:, 1] - T[i, 1]) * c); s = SS[i]; a = np.abs(d); e = np.maximum(0, a - wd(s)); z = gz[i] * np.clip(e / 12, 0, 1) + T[i, 2] * (1 - np.clip(e / 12, 0, 1))
         rg = rock(s); n1 = fbm(q[:, 0] / 9, q[:, 1] / 9, 3); n2 = fbm(q[:, 0] / 2.2, q[:, 1] / 2.2, 6, 3); z = z + np.clip(e / 2.5, 0, 1) ** 1.5 * (.55 + 1.2 * n1 + .35 * n2) + .10 * e * (l > 0) - .05 * e * (l < 0) + crag(rg, e, n1, n2, q)
-        z += .035 * (vnoise(q[:, 0] / 1.7, q[:, 1] / 1.7, 9) - .5) * np.clip(1 - e, 0, 1); return z.reshape(x.shape), l.reshape(x.shape), s.reshape(x.shape), a.reshape(x.shape)
+        z += .035 * (vnoise(q[:, 0] / 1.7, q[:, 1] / 1.7, 9) - .5) * np.clip(1 - e, 0, 1); z = CF["carve"](z, s, l, a) if "carve" in CF else z; return z.reshape(x.shape), l.reshape(x.shape), s.reshape(x.shape), a.reshape(x.shape)
     gz = gaussian_filter(T[:, 2], 30); HZ = ("#15233F" if route_on else "#0A1222", 1 / (190. if route_on else 60.), 1.25)
-    if route_on: world("#050B1E", "#14284F", "#8A7F9E", "#1A2747", 1., .60, (1, .12, -.02), "#FF8A50", .95)
+    if "sky" in CF: HZ = CF["sky"]()
+    elif route_on: world("#050B1E", "#14284F", "#8A7F9E", "#1A2747", 1., .60, (1, .12, -.02), "#FF8A50", .95)
     else: world("#02040B", "#060D1D", "#0D1830", "#0A1222", .5, .35)
     # sneeuw: geribbeld waar de piste is, met glinstering
     n = NT("sneeuw"); l = n.at("l"); a = n.at("a"); wv = n.ma("SINE", n.ma("MULTIPLY", l, 34.)); on = n.n("MapRange", {0: a, 1: 7.5, 2: 6.5}).outputs[0]; ns = n.n("TexNoise", {"Scale": 2.4, "Detail": 9., "Roughness": .7}); geo = n.n("NewGeometry"); n.t.links.new(geo.outputs["Position"], ns.inputs["Vector"]); hh = n.ma("ADD", n.ma("MULTIPLY", n.ma("MULTIPLY", wv, on), .012), n.ma("MULTIPLY", ns.outputs[0], .10)); bu = n.n("Bump", {"Strength": .8, "Distance": 1.}); rf = n.at("r"); n.t.links.new(n.ma("ADD", hh, n.ma("MULTIPLY", n.ma("MULTIPLY", rf, ns.outputs[0]), .45)), bu.inputs["Height"]); nz = n.n("SeparateXYZ", {0: geo.outputs["Normal"]}).outputs[2]; f = n.ma("MULTIPLY", rf, n.n("MapRange", {0: n.ma("ADD", nz, n.ma("MULTIPLY", n.ma("SUBTRACT", ns.outputs[0], .5), .8)), 1: .90, 2: .74}).outputs[0]); c = n.n("Mix", {0: f, 6: lin("#D5E1F5"), 7: lin("#3A3F4C")}, data_type="RGBA").outputs[2]
@@ -266,12 +268,12 @@ def close(route_on):
     for nm, r, st in (("piste", 16., .22), ("rand", 95., 1.1)):
         x = np.arange(lo[0] - 40, hi[0] + 60, st); y = np.arange(lo[1] - r, hi[1] + r, st); X, Y = np.meshgrid(x, y, indexing="ij"); d, _ = K.query(np.stack([X.ravel(), Y.ravel()], 1)); d = d.reshape(X.shape); Z, L, s_, A = field(X, Y); fs = quads(*X.shape); dd = d.reshape(-1)[fs]; fs = fs[(dd.max(1) < r) if nm == "piste" else ((dd.min(1) > 14.6) & (dd.max(1) < r))]; us = np.unique(fs); rm = np.zeros(X.size, np.int64); rm[us] = np.arange(len(us)); g = lambda q: q.reshape(-1)[us]
         e = g(A) - wd(g(s_)); mesh(nm, np.stack([g(X), g(Y), g(Z)], 1), rm[fs], SN, l=g(L), a=g(A) - wd(g(s_)) + 8.5, r=np.clip(rock(g(s_)) * np.clip(e / 1.2, 0, 1), 0, 1))
-    rg = np.random.default_rng(11); m = 9000; s = rg.uniform(-25, LEN, m); dl = rg.choice([-1, 1], m) * (wd(s) + 1.8 + 46 * rg.random(m) ** 1.5); p = np.array([[np.interp(q, SS, T[:, i]) for q in s] for i in (0, 1)]); a = np.interp(s, SS, ph); x, y = p[0] - np.sin(a) * dl, p[1] + np.cos(a) * dl; z, _, s2, A = field(x, y); ok = (A > wd(s2) + 1.5) & (rock(s2) < .15) & ~((s2 > 143) & (s2 < 205) & (rg.random(m) < .72)) & ~((s2 > 318) & (A < 30)); 
+    rg = np.random.default_rng(11); m = 9000; s = rg.uniform(-25, LEN, m); dl = rg.choice([-1, 1], m) * (wd(s) + 1.8 + 46 * rg.random(m) ** 1.5); p = np.array([[np.interp(q, SS, T[:, i]) for q in s] for i in (0, 1)]); a = np.interp(s, SS, ph); x, y = p[0] - np.sin(a) * dl, p[1] + np.cos(a) * dl; z, _, s2, A = field(x, y); ok = (A > wd(s2) + 1.5) & (rock(s2) < .15) & (CF["trees"](s2, A) if "trees" in CF else ~((s2 > 143) & (s2 < 205) & (rg.random(m) < .72)) & ~((s2 > 318) & (A < 30)))
     v, f, sn = conifer(1., 3, 12); TM = treemat("den", HZ); ts = [mesh("den%d" % k, *conifer(1., 3 + k, 12)[:2], TM, sn=conifer(1., 3 + k, 12)[2]) for k in range(3)]
     for k in range(3): i = np.where(ok)[0][k::3]; scatter("bos%d" % k, ts[k], np.stack([x[i], y[i], z[i] - .3], 1), rg.uniform(7, 15, len(i)), rg.uniform(0, 6, len(i)))
     LT = {}
     if route_on:
-        for k, col, a, b, e in (("b", BLUE, 4, 128, 22.), ("r", RED, 134, 208, 20.), ("k", "#DDE6FF", 212, 296, 9.), ("h", "#FFC070", 302, 372, 10.)):
+        for k, col, a, b, e in CF.get("marks") or (("b", BLUE, 4, 128, 22.), ("r", RED, 134, 208, 20.), ("k", "#DDE6FF", 212, 296, 9.), ("h", "#FFC070", 302, 372, 10.)):
             q = []; pq = []
             for s0 in np.arange(a, b, 9.):
                 for sd in (-1, 1): c = at(s0); h_ = hd(s0); w_ = (wd(s0) - .5) * sd; xx, yy = c[0] - sin(h_) * w_, c[1] + cos(h_) * w_; zz = float(field(np.array([xx]), np.array([yy]))[0][0]); v, f = lathe([(.03, 1.15), (.055, 1.2), (.055, 1.75), (.001, 1.8)], 8); q.append((v + [xx, yy, zz], f)); v, f = lathe([(.022, 0), (.022, 1.2)], 6); pq.append((v + [xx, yy, zz], f))
@@ -279,25 +281,21 @@ def close(route_on):
             for sd in (-1, 1):
                 w_ = (np.array([wd(q_) for q_ in sl]) + .15) * sd; xx, yy = cc[:, 0] - np.sin(hh) * w_, cc[:, 1] + np.cos(hh) * w_; zz = field(xx, yy)[0]; v, f = tube(np.stack([xx, yy, gaussian_filter(zz, 1.5, mode="nearest") + .16], 1), .045, 6); mesh("rand" + k, v, f, flat("rand" + k, col, .5, e * .55))
             mesh("top" + k, *merge(q), flat("top" + k, col, .5, e)); mesh("paal" + k, *merge(pq), flat("paal", "#20283A", .6))
-        s = np.arange(-12, 342, .3); C = np.array([at(q) for q in s]); h_ = np.array([hd(q) for q in s]); wv = 1.5 * np.sin(s * tau / 44 + 1.); air = np.maximum(0, np.interp(s, [147, 154, 176, 188], [0, .8, .8, 0])) * 0; hw = .11; vs = np.stack([np.stack([C[:, 0] - np.sin(h_) * (wv + q), C[:, 1] + np.cos(h_) * (wv + q), C[:, 2] + .075 + 0 * air], 1) for q in (-hw, hw)], 1).reshape(-1, 3); mesh("goud", vs, quads(len(s), 2), glow("goud", GOLD, "goud", 6., .02, 2.), u=np.repeat(np.linspace(0, 1, len(s)), 2)); LT["gold"] = (s, lambda q: 1.5 * sin(q * tau / 44 + 1.))
+        s = np.arange(-12, CF.get("gold", 342), .3); C = np.array([at(q) for q in s]); h_ = np.array([hd(q) for q in s]); wv = 1.5 * np.sin(s * tau / 44 + 1.); air = np.maximum(0, np.interp(s, [147, 154, 176, 188], [0, .8, .8, 0])) * 0; hw = .11; vs = np.stack([np.stack([C[:, 0] - np.sin(h_) * (wv + q), C[:, 1] + np.cos(h_) * (wv + q), C[:, 2] + .075 + 0 * air], 1) for q in (-hw, hw)], 1).reshape(-1, 3); mesh("goud", vs, quads(len(s), 2), glow("goud", GOLD, "goud", 6., .02, 2.), u=np.repeat(np.linspace(0, 1, len(s)), 2)); LT["gold"] = (s, lambda q: 1.5 * sin(q * tau / 44 + 1.))
         # stoeltjeslift die de piste kruist, met verlichte stoelen
         mt, lm = flat("staal", "#7A879E", .5, 0., HZ), flat("stoellamp", "#FFE3B0", .5, 26.); parts = []; lp = []
-        c = at(286); h_ = hd(286) + 1.05; dr = np.array([cos(h_), sin(h_)]); 
+        ls_, la_ = CF.get("lift", (286, 1.05)); c = at(ls_); h_ = hd(ls_) + la_; dr = np.array([cos(h_), sin(h_)]); 
         for sd in (-1, 1): q = np.linspace(-90, 90, 40); off = np.array([-dr[1], dr[0]]) * sd * 2.2; cb = np.stack([c[0] + off[0] + dr[0] * q, c[1] + off[1] + dr[1] * q, c[2] + 7.6 + q * .10 + .0012 * q * q], 1); parts.append(tube(cb, .035, 5)); LT.setdefault("cab", []).append(cb)
         for q in (-34, 40): bx, by = c[0] + dr[0] * q, c[1] + dr[1] * q; bz = float(field(np.array([bx]), np.array([by]))[0][0]); v, f = lathe([(.38, -1), (.24, c[2] + 8.1 + q * .1 - bz)], 12); parts.append((v + [bx, by, bz], f)); parts.append(tube(np.array([[bx - dr[1] * w_, by + dr[0] * w_, c[2] + 8.0 + q * .1] for w_ in (-2.8, 0, 2.8)]), .16, 6))
         mesh("lift", *merge(parts), mt); A = Matrix.Translation((0, 0, 0)); cb = merge([tube(np.array([[0, 0, 0], [0, 0, -1.6], [-.35, 0, -2.6]]), .035, 5, (1, 0, 0)), tube(np.array([[-.35, -1., -2.6], [-.35, 1., -2.6]]), .05, 5), tube(np.array([[-.3, -1.1, -3.1], [-.3, 1.1, -3.1]]), .24, 6), tube(np.array([[-.4, -1.1, -2.7], [-.4, 1.1, -2.7]]), .16, 6)]); v, f = lathe([(.001, -.09), (.09, 0), (.001, .09)], 6); ch = mesh("stoel", *cb, mt); cl_ = mesh("lampje", v + [0, 0, -2.35], f, lm); P = np.vstack([c_[4:-3:6] for c_ in LT["cab"]]); scatter("stoelen", ch, P, np.ones(len(P)), np.full(len(P), h_)); scatter("lampjes", cl_, P, np.ones(len(P)), np.full(len(P), h_))
-        hut(field, at, hd, HZ)
+        if CF.get("hut", True): hut(field, at, hd, HZ)
         # dal in de verte: het dorp en de bergen rondom
         h, g = macro(); q = h[::5, ::5]; k_ = q.shape[0]; x = np.linspace(-SZ / 2, SZ / 2, k_); X, Y = np.meshgrid(x, x, indexing="ij"); n = NT("verre"); geo = n.n("NewGeometry"); nz = n.n("SeparateXYZ", {0: geo.outputs["Normal"]}).outputs[2]; c = n.n("Mix", {0: n.n("MapRange", {0: nz, 1: .55, 2: .75}).outputs[0], 6: lin("#1D2538"), 7: lin("#C9D8F0")}, data_type="RGBA").outputs[2]; FM = n.done(n.n("BsdfPrincipled", {"Base Color": c, "Roughness": .9}).outputs[0], ("#3A4468", 1 / 3000., 1.6)); far = mesh("ver", np.stack([X, Y, q], -1).reshape(-1, 3), quads(k_, k_), FM); z0 = -185.
         for i, (px, py, a, s) in enumerate(((2700, 250, .5, 120), (2300, -1500, 2.4, 110), (2200, 1750, 4., 110), (4300, 300, 1.2, 210))): o = far if i == 0 else obj("ver", far.data); o.matrix_world = Matrix.Translation((px, py, z0 - 30)) @ Rz(a) @ Matrix.Diagonal((s, s, s, 1))
         mesh("dalbodem", [(-300, -3000, z0), (3500, -3000, z0), (3500, 3000, z0), (-300, 3000, z0)], [(0, 1, 2, 3)], FM); m = 620; r = np.random.default_rng(3); py = r.normal(60, 300, m); px = 1250 + r.gamma(1.6, 260, m) + 90 * np.sin(py / 160); v, f = lathe([(.001, -1), (1, 0), (.001, 1)], 5); o = mesh("licht", v, f, flat("dorpslicht", "#FFB45E", .5, 30.)); scatter("dorp", o, np.stack([px, py, np.full(m, z0 + 4)], 1), r.uniform(.8, 2.4, m), np.zeros(m))
-    # ski's, stokken, hoofdlamp, zwevende sneeuw
-    ski = []; 
-    u = np.linspace(-.75, 1.02, 26); 
-    for sd in (1, -1): z = .34 * np.maximum(0, u - .72) ** 1.5 * 2.2; w_ = .050 * (1 - np.clip((u - .84) / .18, 0, 1) ** 2.2 * .85); vs = np.stack([np.stack([u, sg * w_, z + h_], 1) for sg, h_ in ((-1, 0), (1, 0), (1, .02), (-1, .02))], 1).reshape(-1, 3); i = np.arange(25)[:, None] * 4; j = np.arange(4)[None]; f = np.stack([i + j, i + (j + 1) % 4, i + 4 + (j + 1) % 4, i + 4 + j], -1).reshape(-1, 4); e = mesh("ski", vs, f, skimat(), None, False, u=np.repeat(u, 4)); ski.append(e)
-    fing = [tube(np.array([[.045, -.030, z], [.070, .012, z - .004], [.052, .050, z - .006], [.010, .052, z - .006], [-.012, .028, z - .004]]), [.017, .0205, .0205, .019, .014], 10) for z in (.052, .017, -.018, -.052)]; thumb = [tube(np.array([[-.02, -.045, .045], [.015, -.058, .062], [.050, -.040, .072], [.062, -.010, .074]]), [.022, .023, .021, .013], 10)]
-    palm = lathe([(.001, -.075), (.030, -.070), (.046, -.045), (.050, 0), (.046, .045), (.030, .070), (.001, .078)], 18); palm = (palm[0] * [1.05, .85, 1] + [.002, -.012, 0], palm[1]); gl = merge([palm] + fing + thumb)
-    GM = flat("want", "#1B2130", .5); CM = flat("manchet", "#F2A516", .55); hands = [mesh("hand", *gl, GM) for _ in "ab"]; arms = [mesh("arm", *lathe([(.048, .085), (.060, .10), (.066, .14), (.078, .2), (.078, .27), (.088, .33), (.084, .42), (.096, .5), (.10, .62)], 22), flat("mouw", "#B3241D", .65)) for _ in "ab"]; cufs = [mesh("cuff", *lathe([(.030, .03), (.044, .045), (.052, .07), (.066, .10), (.070, .12), (.058, .125)], 22), CM) for _ in "ab"]; pol = [mesh("stok", *merge([lathe([(.014, .1), (.014, -.05), (.008, -.1), (.007, -1.0), (.001, -1.05)], 8), (lathe([(.004, -.94), (.045, -.945), (.004, -.95)], 10))]), flat("stok", "#C9D2E2", .3, 0., None, .7)) for _ in "ab"]
+    # hoofdlamp en zwevende sneeuw
+    if "extra" in CF: CF["extra"](field, at, hd, wd, HZ)
+    ski, hands, arms, cufs, pol = body()
     l = bpy.data.lights.new("spot", "SPOT"); l.energy = 1500 if route_on else 2600; l.spot_size = math.radians(104); l.spot_blend = 1.; l.shadow_soft_size = .06; l.color = lin("#EAF1FF")[:3]; lp = obj("spot", l); sun((.35, -.5, -.55), .55 if route_on else .10, "#9DBBFF", 2)
     fl = mesh("vlok", *lathe([(.001, -1), (.8, -.5), (.8, .5), (.001, 1)], 5), flat("vlok", "#FFFFFF", .8, .25)); nf = 1500; r = np.random.default_rng(8); s = r.uniform(-5, LEN, nf); F0 = np.array([at(q) for q in s]) + np.stack([r.uniform(-1, 1, nf), r.uniform(-7, 7, nf), r.uniform(.1, 6, nf)], 1); scatter("vlokken", fl, F0, r.uniform(.006, .017, nf), np.zeros(nf))
     ns = 1100; sj = scatter("spat", fl, np.zeros((ns, 3)), r.uniform(.002, .011, ns) * (1 + (r.random(ns) < .06)), np.zeros(ns)); rn = r.random((ns, 6))
@@ -313,6 +311,14 @@ def close(route_on):
     def spray(BK, bank, t, amt):                            # sneeuw die van de ski's opspat in de bocht
         a = (rn[:, 0] + t * 2.6) % 1; side = -np.sign(bank or 1); k = cl(abs(bank) * 2.6) * amt; L = np.stack([1.25 - a * 3.0 + rn[:, 1] * .5, side * (.22 + a * (.5 + 1.9 * rn[:, 2]) * k), a * (1.0 + 1.5 * rn[:, 3]) * k - 1.5 * a * a * k + .02], 1); M = np.array(BK); W_ = L @ M[:3, :3].T + M[:3, 3]; W_[rn[:, 4] > k] = (0, 0, -900); sj.data.vertices.foreach_set("co", W_.astype(np.float32).reshape(-1)); sj.data.update()
     return rider, spray, at
+def body():                                                 # ski's, handschoenen, mouwen en stokken van de skiër zelf
+    ski = []; 
+    u = np.linspace(-.75, 1.02, 26); 
+    for sd in (1, -1): z = .34 * np.maximum(0, u - .72) ** 1.5 * 2.2; w_ = .050 * (1 - np.clip((u - .84) / .18, 0, 1) ** 2.2 * .85); vs = np.stack([np.stack([u, sg * w_, z + h_], 1) for sg, h_ in ((-1, 0), (1, 0), (1, .02), (-1, .02))], 1).reshape(-1, 3); i = np.arange(25)[:, None] * 4; j = np.arange(4)[None]; f = np.stack([i + j, i + (j + 1) % 4, i + 4 + (j + 1) % 4, i + 4 + j], -1).reshape(-1, 4); e = mesh("ski", vs, f, skimat(), None, False, u=np.repeat(u, 4)); ski.append(e)
+    fing = [tube(np.array([[.045, -.030, z], [.070, .012, z - .004], [.052, .050, z - .006], [.010, .052, z - .006], [-.012, .028, z - .004]]), [.017, .0205, .0205, .019, .014], 10) for z in (.052, .017, -.018, -.052)]; thumb = [tube(np.array([[-.02, -.045, .045], [.015, -.058, .062], [.050, -.040, .072], [.062, -.010, .074]]), [.022, .023, .021, .013], 10)]
+    palm = lathe([(.001, -.075), (.030, -.070), (.046, -.045), (.050, 0), (.046, .045), (.030, .070), (.001, .078)], 18); palm = (palm[0] * [1.05, .85, 1] + [.002, -.012, 0], palm[1]); gl = merge([palm] + fing + thumb)
+    GM = flat("want", "#1B2130", .5); CM = flat("manchet", "#F2A516", .55); hands = [mesh("hand", *gl, GM) for _ in "ab"]; arms = [mesh("arm", *lathe([(.048, .085), (.060, .10), (.066, .14), (.078, .2), (.078, .27), (.088, .33), (.084, .42), (.096, .5), (.10, .62)], 22), flat("mouw", "#B3241D", .65)) for _ in "ab"]; cufs = [mesh("cuff", *lathe([(.030, .03), (.044, .045), (.052, .07), (.066, .10), (.070, .12), (.058, .125)], 22), CM) for _ in "ab"]; pol = [mesh("stok", *merge([lathe([(.014, .1), (.014, -.05), (.008, -.1), (.007, -1.0), (.001, -1.05)], 8), (lathe([(.004, -.94), (.045, -.945), (.004, -.95)], 10))]), flat("stok", "#C9D2E2", .3, 0., None, .7)) for _ in "ab"]
+    return ski, hands, arms, cufs, pol
 def skimat():
     n = NT("ski"); u = n.at("u"); b = n.ma("GREATER_THAN", u, .52); s1 = n.ma("MULTIPLY", n.ma("GREATER_THAN", u, .40), n.ma("LESS_THAN", u, .48)); f = n.ma("MAXIMUM", b, s1); c = n.n("Mix", {0: f, 6: lin("#11151E"), 7: lin("#F2A516")}, data_type="RGBA").outputs[2]; return n.done(n.n("BsdfPrincipled", {"Base Color": c, "Roughness": .28, "Coat Weight": .6}).outputs[0])
 def box(sx, sy, sz, c=(0, 0, 0)): v = np.array([(x * sx / 2, y * sy / 2, z * sz / 2) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) + c; return v, np.array([(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
@@ -354,7 +360,7 @@ def clear():
     for o in list(bpy.data.objects):
         if o is not CAM: bpy.data.objects.remove(o)
     for q in (bpy.data.meshes, bpy.data.lights, bpy.data.materials, bpy.data.worlds, bpy.data.node_groups): [q.remove(x) for x in list(q)]
-if __name__ == "__main__":
+def main():
     out = sys.argv[1]; a = sys.argv[2:]; os.makedirs(out, exist_ok=True)
     if a[0] == "stills":
         for g in dict.fromkeys(x.split(":")[0] for x in a[1:]):
@@ -370,3 +376,4 @@ if __name__ == "__main__":
                 frame(go, i / FPS, p + ".tmp.exr"); os.replace(p + ".tmp.exr", p); k += 1
                 if k % 10 == 0: print(g, i, "/", i1, round((time.time() - t0) / k, 1), "s per beeld", flush=True)
             print(x, "klaar", flush=True)
+if __name__ == "__main__": main()

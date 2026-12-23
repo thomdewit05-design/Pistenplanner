@@ -5,31 +5,9 @@
 
 Verloop: wind en hartslag (0) / een klap per pistekleur (2,95 3,70 4,45 5,15) / oplopende route (6,2) / beat (9,2) / stilte in de sprong (12,72) / landing (13,82) / hut (16,8) / slotakkoord (18,8).
 """
-import subprocess, sys, tempfile
-import numpy as np
-from scipy.signal import butter, sosfilt, fftconvolve
-from scipy.io import wavfile
-SR = 48000; DUR = 23.2; N = int(DUR * SR); rng = np.random.default_rng(4); dry, wet = np.zeros((N + SR * 4, 2)), np.zeros((N + SR * 4, 2)); duck = np.ones(N + SR * 4); pump = np.zeros((N + SR * 4, 2))
-hz = lambda m: 440 * 2 ** ((m - 69) / 12); T = lambda d: np.arange(int(d * SR)) / SR; flt = lambda x, k, f, o=2: sosfilt(butter(o, f, k, fs=SR, output="sos"), x); nz = lambda d: rng.standard_normal(int(d * SR)); norm = lambda x: x / (np.max(np.abs(x)) + 1e-9)
-def add(x, at, g, pan=0., rev=.2, bus=None):
-    i = int(max(0, at) * SR); x = np.asarray(x); x = np.stack([x * np.cos((pan + 1) * np.pi / 4), x * np.sin((pan + 1) * np.pi / 4)], 1) * 1.3 if x.ndim == 1 else x; n = min(len(x), len(dry) - i); (dry if bus is None else bus)[i:i + n] += x[:n] * g; wet[i:i + n] += x[:n] * g * rev
-def env(d, a, r): t = T(d); return np.clip(t / a, 0, 1) * np.clip((d - t) / r, 0, 1)
-def saw(f, d, ph=0.): t = T(d); return 2 * ((f * t + ph) % 1) - 1
-def pad(notes, d, f0, f1, a=.3, r=.4):                      # brede akkoorden met een filter dat opengaat
-    o = np.zeros((int(d * SR), 2))
-    for m in notes:
-        for c in range(2): o[:, c] += sum(saw(hz(m) * (1 + e), d, rng.random()) for e in (-.0045, .0002, .0052))
-    lo, hi = np.stack([flt(o[:, c], "low", f0) for c in range(2)], 1), np.stack([flt(o[:, c], "low", f1) for c in range(2)], 1); u = np.linspace(0, 1, len(o))[:, None]; return (lo * (1 - u) + hi * u) / len(notes) / 2 * env(d, a, r)[:, None]
-def kick(): t = T(.42); return np.sin(2 * np.pi * (46 * t + 7.2 * (1 - np.exp(-t * 34)))) * np.exp(-t * 8.5) + .25 * flt(nz(.42), "high", 2500) * np.exp(-t * 260)
-def clap(): t = T(.45); n = flt(nz(.45), "band", [900, 6500]); return norm(n * (np.exp(-t * 15) + .6 * np.exp(-np.abs(t - .012) * 300) + .5 * np.exp(-np.abs(t - .026) * 300)) + .5 * np.sin(2 * np.pi * 185 * t) * np.exp(-t * 26))
-def hat(d=.06): t = T(d); return flt(nz(d), "high", 8000) * np.exp(-t * (3.6 / d))
-def boom(d=3.2): t = T(d); return np.tanh(1.6 * np.sin(2 * np.pi * (34 * t + 9 * (1 - np.exp(-t * 7)))) * np.exp(-t * 1.6)) + .35 * flt(nz(d), "low", 700) * np.exp(-t * 6)
-def riser(d): t = T(d); u = t / d; n = nz(d); return norm((flt(n, "band", [300, 1200]) * (1 - u) + flt(n, "band", [1500, 9000]) * u) * u ** 2.4) + .22 * np.sin(2 * np.pi * np.cumsum(110 * 2 ** (u * 2.6)) / SR) * u ** 2
-def bell(m, d=1.6): t = T(d); f = hz(m); return (np.sin(2 * np.pi * f * t + 1.6 * np.exp(-t * 5) * np.sin(2 * np.pi * f * 3.01 * t)) * np.exp(-t * 3.4) + .3 * np.sin(2 * np.pi * f * 2 * t) * np.exp(-t * 6))
-def pluck(m, d=.34, b=2600): t = T(d); return flt(saw(hz(m), d) + saw(hz(m) * 1.006, d, .3), "low", b) * np.exp(-t * 11) * .5
-def bass(m, d): x = saw(hz(m), d) * .5 + np.sin(2 * np.pi * hz(m) * T(d)); return np.tanh(1.5 * flt(x, "low", 420)) * env(d, .006, .05)
-def wind(d, lo, hi, s=1.): n = nz(d); t = T(d); return norm(flt(n, "band", [lo, hi])) * (.65 + .35 * np.sin(2 * np.pi * .37 * s * t + 1) * np.sin(2 * np.pi * .23 * t))
-def carve(d=.9): t = T(d); n = flt(nz(d), "band", [1400, 7000]); return norm(n * np.exp(-((t - d * .42) / (d * .24)) ** 2) * (1 + .5 * np.sin(2 * np.pi * 31 * t)))
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from promo_synth import *
 # --- begin: in het donker
 add(np.sin(2 * np.pi * 36.7 * T(2.6)) * env(2.6, .3, .2), 0, .30); add(wind(2.5, 180, 900) * env(2.5, .15, .2), 0, .13, 0, .3)
 for a in (.15, .47, 1.15, 1.47, 2.05): add(boom(.5)[:int(.5 * SR)] * env(.5, .004, .3), a, .17 if a not in (.47, 1.47) else .11, 0, .1)
@@ -68,6 +46,4 @@ add(wind(9.4, 250, 1500, 2) * env(9.4, .3, .4), 9.25, .045, 0, .1); add(norm(flt
 t = T(1.1); add(norm(flt(nz(1.1), "band", [500, 2200]) * (np.sin(2 * np.pi * 13 * t) > .6)) * np.exp(-((t - .5) / .2) ** 2), 15.97, .11, 0, .4)
 # --- slot
 add(boom(4.2), 18.8, .85, 0, .4); add(pad([38, 45, 50, 57, 62, 66, 69], 4.3, 3800, 700, .01, 2.2), 18.8, .85, 0, .6); [add(bell(m, 2.6), 18.8 + .14 * i, .15, .6 * (-1) ** i, .8) for i, m in enumerate((74, 78, 81, 86, 90))]; add(bell(86, 2.4), 19.85, .22, 0, .9); add(bell(93, 2.4), 20.6, .12, .2, .9)
-t = T(2.2); ir = np.stack([flt(rng.standard_normal(len(t)), "band", [250, 6500]) * np.exp(-t * 3.0) for _ in range(2)], 1); ir /= np.sqrt((ir ** 2).sum(0)); rv = np.stack([fftconvolve(wet[:, c], ir[:, c])[:len(wet)] for c in range(2)], 1)
-x = dry + pump * duck[:, None] + .55 * rv * (.5 + .5 * duck[:, None]); x = x[:N]; x[:, 0], x[:, 1] = flt(x[:, 0], "high", 28), flt(x[:, 1], "high", 28); x = np.tanh(x / np.percentile(np.abs(x), 99.7) * .95); f = int(.9 * SR); x[-f:] *= np.linspace(1, 0, f)[:, None] ** 1.3
-tmp = tempfile.mktemp(".wav"); wavfile.write(tmp, SR, (x * .8).astype(np.float32)); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-t", str(DUR), sys.argv[1]], check=True)
+finish(sys.argv[1])

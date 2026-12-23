@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Zet de donkere 3D-film in elkaar: afwerking, overgangen, teksten en geluid.
 
-  ~/bl/v/bin/python tools/promo-night-mix.py <map met EXR> <map met tekst-PNG's> <uit.mp4> [muziek.wav]     Omgeving: SIZE=1080, STEP=1 (3 = proef: elk derde beeld staat dan 3 keer)
+  ~/bl/v/bin/python tools/promo-night-mix.py <map met EXR> <map met tekst-PNG's> <uit.mp4> [muziek.wav]     Omgeving: FILM=night of lastlift, SIZE=1080, STEP=1 (3 = proef: elk derde beeld staat dan 3 keer)
 """
 import os, subprocess, sys
 import cv2, numpy as np
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from promo_night_grade import grade, load
 ex, tx, out = sys.argv[1:4]; mus = sys.argv[4] if len(sys.argv) > 4 else None; FPS = 30; W = int(os.environ.get("SIZE", 1080)); H = W * 16 // 9; STEP = int(os.environ.get("STEP", 1)); cv2.setNumThreads(1)
-SH = [("p0", 72), ("m1", 114), ("m2", 90), ("p1", 288), ("m3", 132)]; F = [(g, i, n) for g, n in SH for i in range(n)]
+FILM = os.environ.get("FILM", "night"); SH = dict(night=[("p0", 72), ("m1", 114), ("m2", 90), ("p1", 288), ("m3", 132)], lastlift=[("r0", 66), ("l1", 93), ("l2", 75), ("r1", 282), ("c1", 72), ("c2", 156)])[FILM]; F = [(g, i, n) for g, n in SH for i in range(n)]
 def zoomblur(x, k):                                         # naar voren schieten: uitgesmeerd vanuit het midden
     h, w = x.shape[:2]; o = 0; n = 14
     for j in range(n): s = 1 + k * j / n; M = np.float32([[s, 0, w / 2 * (1 - s)], [0, s, h * .45 * (1 - s)]]); o = o + cv2.warpAffine(x, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
@@ -21,6 +21,12 @@ def one(k):
     if g == "m3" and i < 12: u = (1 - i / 12) ** 2; x = zoomblur(x, .35 * u) + np.array([.9, .5, .16]) * u
     if g == "p0": x = x * min(1, (i + 3) / 8) * min(1, e / 5)
     if g == "m1": x = x * min(1, (i + 2) / 8)
+    if g == "r0": x = x * min(1, (i + 4) / 7); x = zoomblur(x, .5 * (1 - e / 7) ** 2) if e < 7 else x
+    if g == "l1" and i < 8: x = zoomblur(x, .35 * (1 - i / 8) ** 2)
+    if g == "l2" and e < 9: u = (1 - e / 9) ** 2; x = zoomblur(x, .9 * u) * (1 + 1.6 * u) + np.array([.55, .30, .05]) * u ** 2
+    if g == "r1" and i < 8: u = (1 - i / 8) ** 2; x = zoomblur(x, .55 * u) + np.array([.9, .5, .1]) * u ** 2
+    if g == "c1" and e < 7: x = x * (e / 7) ** 1.5                                                                    # lampen uit, even donker
+    if g == "c2": x = x * min(1, (i + 1) / 26) ** 1.4
     y = grade(x, k, (W, H)).astype(np.float32); t = cv2.imread(f"{tx}/{k:04d}.png", cv2.IMREAD_UNCHANGED)
     if t is not None:
         if t.shape[1] != W: t = cv2.resize(t, (W, H), interpolation=cv2.INTER_AREA)
