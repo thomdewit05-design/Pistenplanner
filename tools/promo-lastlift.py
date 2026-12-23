@@ -31,7 +31,7 @@ def arch(at, hd, s0, s1, R, a0, a1, st=.5, k=28, flat_=1.):  # gewelf dat de rou
 def chair(name, m):
     return mesh(name, *merge([tube(np.array([[0, 0, 0], [0, 0, -1.5], [-.42, 0, -2.5]]), .035, 5, (1, 0, 0)), tube(np.array([[-.42, -1.05, -2.5], [-.42, 1.05, -2.5]]), .05, 5)] + [box(.09, 2.15, .55, (-.46, 0, -2.72)), box(.50, 2.15, .09, (-.18, 0, -3.02))] + [tube(np.array([[-.42, q, -2.5], [.14, q, -2.62], [.18, q, -2.98]]), .03, 5, (0, 1, 0)) for q in (-1.05, 1.05)]), m)
 def skier(i, col):                                          # iemand anders op de piste, van achteren gezien, met hoofdlamp
-    e = obj("skier", None); J, D, RF = flat("jas%d" % i, col, .6), flat("broek", "#1A2130", .6), flat("reflectie", "#EAF2FF", .4, 1.6)
+    e = obj("skier", None); J, D, RF = flat("jas%d" % i, col, .6, .22), flat("broek", "#1A2130", .6), flat("reflectie", "#EAF2FF", .4, 5.)
     mesh("lijf", *merge([lathe([(.001, .78), (.17, .80), (.20, .95), (.23, 1.2), (.20, 1.38), (.09, 1.46), (.001, 1.47)], 18)] + [tube(np.array([[.0, q * .2, 1.34], [.06, q * .40, 1.12], [.36, q * .36, 1.05]]), [.075, .068, .055], 10) for q in (1, -1)]), J, e).matrix_local = Matrix.Translation((-.18, 0, .12)) @ Ry(.28)
     mesh("benen", *merge([tube(np.array([[.0, q * .10, .92], [.20, q * .14, .52], [.02, q * .15, .10]]), [.11, .085, .075], 10) for q in (1, -1)] + [lathe([(.001, 1.50), (.115, 1.56), (.135, 1.66), (.115, 1.77), (.001, 1.81)], 18)] + [box(1.7, .09, .025, (.1, q * .15, .03)) for q in (1, -1)] + [tube(np.array([[.42, q * .36, 1.12], [-.55, q * .52, .35]]), .011, 5) for q in (1, -1)]), D, e)
     r = lathe([(.236, 1.13), (.238, 1.18)], 18); o = mesh("streep", *r, RF, e); o.matrix_local = Matrix.Translation((-.18, 0, .12)) @ Ry(.28)
@@ -56,16 +56,16 @@ def race():
             nr, na = 34, 90; R = 4.65 + 17 * np.linspace(0, 1, nr) ** 1.3; a = np.linspace(-.25, pi + .25, na); A, B = np.meshgrid(R, a, indexing="ij"); u = (A - 4.65) / 17; dp = d * (.5 - 9 * u ** .8 + 2.2 * (fbm(A * np.cos(B) / 3 + 40, A * np.sin(B) / 3 + 40, 5, 4) - .5) * np.clip(u * 7, 0, 1)); c, h = np.array(at(s)), hd(s); vs = np.stack([c[0] + np.cos(h) * dp - np.sin(h) * A * np.cos(B), c[1] + np.sin(h) * dp + np.cos(h) * A * np.cos(B), c[2] + A * np.sin(B)], -1).reshape(-1, 3); o = mesh("poort", vs, quads(nr, na), SM, l=np.zeros(len(vs)), a=np.full(len(vs), 30.), r=np.ones(len(vs)) * .8)
             mesh("poortrand", *tube(np.array([side(s + d * .45, cos(q) * 4.7, sin(q) * 4.7) for q in np.linspace(-.05, pi + .05, 40)]), .24, 10, (cos(h), sin(h), 0)), TM)
         # station: gebogen dak, lichtlijnen, bord, kabelwiel; dan de lift omhoog
-        GR, HR = flat("staal2", "#9AA6BC", .4, 0., HZ, .3), flat("dak2", "#B3261C", .45, 0., HZ); v, f = arch(at, hd, ST - 5, ST + 9, 4.6, .16, pi - .16, .5, 24, .52); mesh("stationsdak", v + [0, 0, 3.1], f, HR).modifiers.new("d", "SOLIDIFY").thickness = .22
+        GR, HR = flat("staal2", "#9AA6BC", .4, 0., HZ, .3), flat("dak2", "#18233C", .5, 0., HZ); v, f = arch(at, hd, ST - 5, ST + 9, 4.6, .16, pi - .16, .5, 24, .52); mesh("stationsdak", v + [0, 0, 3.1], f, HR).modifiers.new("d", "SOLIDIFY").thickness = .22
         mesh("staanders", *merge([T4(lathe([(.13, -1), (.13, 3.6)], 10), P(s, q * 4.35)) for s in (ST - 4.5, ST + 2, ST + 8.5) for q in (-1, 1)] + [T4(lathe([(2.1, 4.4), (2.25, 4.45), (2.25, 4.6), (2.1, 4.65)], 30), P(ST + 6, 0))]), GR)
-        mesh("lijnlicht", *merge([tube(np.array([side(s, l, z) for s in np.arange(ST - 5, ST + 9.1, 1.)]), .055, 6) for l, z in ((-4.2, 3.75), (4.2, 3.75), (-2.3, 4.95), (2.3, 4.95))]), flat("lijnlicht", "#FFD79A", .4, 16., key="st"))
+        mesh("lijnlicht", *merge([tube(np.array([side(s, l, z) for s in np.arange(ST - 5, ST + 9.1, 1.)]), .055, 6) for l, z in ((-4.2, 3.75), (4.2, 3.75), (-2.3, 4.95), (2.3, 4.95))]), flat("lijnlicht", "#FFD79A", .4, 5., key="st"))
         mesh("bord", *T4(box(.16, 6.0, 1.15, (0, 0, 5.35)), P(ST - 5.3, 0)), flat("bord", "#10151F", .4), None, False); c = bpy.data.curves.new("t", "FONT"); c.body = "LAST LIFT  16:30"; c.size = .68; c.extrude = .02; c.align_x = "CENTER"; c.align_y = "CENTER"; c.font = bpy.data.fonts.load("/usr/share/fonts/opentype/inter/Inter-Bold.otf"); o = obj("bordtekst", c, flat("bordtekst", "#FFB02E", .4, 2.6, key="st")); o.matrix_world = P(ST - 5.42, 0, 5.35) @ Rz(-pi / 2) @ Rx(pi / 2)
-        l = bpy.data.lights.new("stl", "AREA"); l.energy = 900; l.size = 6; l.color = lin("#FFD39A")[:3]; o = obj("stl", l); o.matrix_world = P(ST + 1, 0, 4.7); G["stl"] = l
+        l = bpy.data.lights.new("stl", "AREA"); l.energy = 150; l.size = 6; l.color = lin("#FFD39A")[:3]; o = obj("stl", l); o.matrix_world = P(ST + 1, 0, 4.7); G["stl"] = l
         CH = chair("zitje", GR); lam = mesh("zl", *lathe([(.001, -.12), (.12, 0), (.001, .12)], 6), flat("zl", "#FFE3B0", .5, 60., key="up")); cb, pts = [], []; sc = np.arange(ST + 4, N.LEN - 8, 2.); hc = lambda s: 4.5 + 3.4 * sm(cl((s - ST - 4) / 22))
         for q in (-1, 1): C_ = np.array([side(s, q * 2.25, hc(s)) for s in sc]); cb.append(tube(C_, .03, 5)); pts.append(C_[9::7])
         for s in (404, 446, 488): z = gr(s, 0); cb += [T4(lathe([(.34, z - .5), (.2, hc(s) + .4)], 12), P(s, 0)), tube(np.array([side(s, l, hc(s) + .25) for l in (-2.7, 0, 2.7)]), .14, 6)]
         mesh("kabels", *merge(cb), GR); Pn = np.vstack(pts); h = np.full(len(Pn), hd(ST + 40)); scatter("zitjes", CH, Pn, np.ones(len(Pn)), h); scatter("zls", lam, Pn - [0, 0, 2.3], np.ones(len(Pn)), h)
-        G["sk"] = [(skier(i, c), s0, l) for i, (c, s0, l) in enumerate((("#1F6FE0", 58, 3.4), ("#22A06B", 82, -3.5), ("#C93A8C", 88, 3.6), ("#E07B1F", 290, -3.6)))]
+        G["sk"] = [(skier(i, c), s0, l) for i, (c, s0, l) in enumerate((("#2F86FF", 50, 2.7), ("#1FC27A", 74, -2.8), ("#F0409A", 84, 2.9), ("#FF8A1F", 268, -2.7)))]
         G["zon"] = sun((-1, -.10, -.13), 2.4, "#FF9A55", 3); GRB = flat("beugel", "#B9C3D4", .35, 0., None, .6); G["bar"] = mesh("beugel", *barmesh(), GRB)
     marks = (("r", RED, 34, 150, 15.), ("w", "#FFC070", 280, 354, 9.))
     cfg = dict(track=track, sky=mk, extra=extra, hut=False, gold=ST - 3, lift=(132, 1.1), marks=marks, rock=lambda s: bell(s, 246, 33, 8), wd=lambda s: 7.2 - 4.1 * bell(s, 170, 22, 4) - 2.5 * bell(s, 246, 36, 6) + 2.5 * sig((s - 335) / 6) + 5 * bell(s, 5, 24, 4),
@@ -75,24 +75,24 @@ sm_ = lambda x: x * x * (3 - 2 * x)
 def barmesh(): return merge([tube(np.array([[0, q * .78, 0], [.30, q * .78, -.30], [.62, q * .74, -.42]]), .024, 8, (0, 1, 0)) for q in (1, -1)] + [tube(np.array([[.62, -.74, -.42], [.66, -.4, -.42], [.66, .4, -.42], [.62, .74, -.42]]), .026, 8), tube(np.array([[.66, 0, -.42], [.80, 0, -.85], [.86, 0, -1.22]]), .02, 7, (0, 1, 0)), tube(np.array([[.86, -.42, -1.22], [.86, .42, -1.22]]), .028, 8)])
 def light(G, q): G["sky"](q); G["zon"].data.energy = 2.4 * (1 - q) ** 1.5
 def others(G, t):
-    for e, s0, l in G["sk"]: s = s0 + (11 if s0 < 200 else 9) * (t - (0 if s0 < 200 else 5)); w = l + .7 * sin(s * .22); a = .16 * cos(s * .22); c = G["at"](s); h = G["hd"](s); e.matrix_world = Matrix.Translation((c[0] - sin(h) * w, c[1] + cos(h) * w, c[2] + .06)) @ Rz(h + a) @ Rx(-a * 1.2)
+    for e, s0, l in G["sk"]: s = s0 + 14 * (t - (0 if s0 < 200 else 5)); w = l + .7 * sin(s * .22); a = .16 * cos(s * .22); c = G["at"](s); h = G["hd"](s); e.matrix_world = Matrix.Translation((c[0] - sin(h) * w, c[1] + cos(h) * w, c[2] + .06)) @ Rz(h + a) @ Rx(-a * 1.2)
 def hide(G): G["bar"].matrix_world = Matrix.Translation((0, 0, -900))
 def r0():
     rider, spray, at, G = race(); hide(G); [setattr(o, "hide_render", True) for o in bpy.data.objects if o.name.startswith(("poort", "gewelf", "ringen"))]
-    def go(t): light(G, 0.); others(G, -1); setv("st", 16.); setv("goud", 0.); q = eio(seg(t, 1.5, 2.2)); B, b = rider(4 + .5 * t + 3.2 * ei(seg(t, 1.4, 2.4)), t * .35, 0., pitch=mix(-.02, -.10, q), look=15, crouch=.12 + .5 * q, vel=3, lens=mix(19, 17, q)); spray(B, b, t, 0.)
+    def go(t): light(G, 0.); others(G, -1); setv("st", 5.); setv("goud", 0.); q = eio(seg(t, 1.5, 2.2)); B, b = rider(4 + .5 * t + 3.2 * ei(seg(t, 1.4, 2.4)), t * .35, 0., pitch=mix(-.02, -.10, q), look=15, crouch=.12 + .5 * q, vel=3, lens=mix(19, 17, q)); spray(B, b, t, 0.)
     return go
 TT = np.linspace(0, 11.8, 2400); VV = np.interp(TT, [0, .6, 2.5, 4.0, 6.0, 8.3, 9.4, 10.3, 10.8, 11.8], [22, 33, 37, 34, 37, 39, 33, 9, 5, 5]); PS = 16 + np.r_[0, np.cumsum(VV[:-1] * np.diff(TT))]; PS = 16 + (PS - 16) * (ST - 2 - 16) / (float(np.interp(10.75, TT, PS)) - 16)
 def r1():
     rider, spray, at, G = race(); hide(G)
     def go(t):
-        s = float(np.interp(t, TT, PS)); light(G, sm(seg(t, .5, 8.6))); others(G, t); setv("goud", 1.1); setv("st", 16.); inn = seg(s, TU[0] - 4, TU[0] + 4) - seg(s, TU[1] - 4, TU[1] + 4); br = bell(s, 170, 17, 4)
+        s = float(np.interp(t, TT, PS)); light(G, sm(seg(t, .5, 8.6))); others(G, t); setv("goud", 1.1); setv("st", 5.); inn = seg(s, TU[0] - 4, TU[0] + 4) - seg(s, TU[1] - 4, TU[1] + 4); br = bell(s, 170, 17, 4)
         B, b = rider(s, t, 0., pitch=-.13, look=mix(11, 14, inn), crouch=.12 + .35 * inn + .2 * br, lens=mix(16.5, 15.5, inn), vel=29); spray(B, b, t, (1 - inn) * (1 - br))
     return go
 def c1():
     rider, spray, at, G = race(); bar = G["bar"]
     def go(t):
         s = float(np.interp(t + 9.4, TT, PS)); light(G, 1.); others(G, t + 9.4); setv("goud", 1.1); sit = eio(seg(t, 1.32, 1.5)); up = max(0, s - ST - 1.5); air = .9 * sm(cl(up / 5)) + max(0, up - 3) * .10; bump = .06 * math.exp(-9 * max(0, t - 1.42)) * cos(30 * max(0, t - 1.42)) if t > 1.42 else 0
-        off = 0. if t > 1.92 else 1.; setv("st", 16. * off); G["stl"].energy = 900 * off; setv("up", 60.)
+        off = 0. if t > 1.92 else 1.; setv("st", 5. * off); G["stl"].energy = 150 * off; setv("up", 60.)
         B, b = rider(s, t, air + bump * .3, pitch=mix(-.10, .03, sit), look=14, crouch=mix(.15, 1., sit), lens=17, vel=6); spray(B, b or .3, t, cl(1.5 - t * 1.3))
         a = mix(-1.9, 0, eio(seg(t, 1.55, 2.0))) + .06 * math.exp(-8 * max(0, t - 2.0)) * sin(26 * max(0, t - 2.0)); bar.matrix_world = (B @ Matrix.Translation((-.05, 0, 1.22)) @ Ry(a)) if t > 1.35 else Matrix.Translation((0, 0, -900))
     return go
@@ -121,10 +121,10 @@ def l2():
     return go
 def c2():
     D = berg(1.); K = .02; ski, hands, arms, cufs, pol = body(); [setattr(o, "hide_render", True) for o in pol]; GRB = flat("beugel", "#B9C3D4", .35, 0., None, .6); bar = mesh("beugel", *barmesh(), GRB); GR = flat("staal2", "#9AA6BC", .4); CH = chair("zitje", GR); lam = mesh("zl", *lathe([(.001, -.12), (.12, 0), (.001, .12)], 6), flat("zl", "#FFE3B0", .5, 10.))
-    A, B_ = V((.95, -8.3, .85)), V((.10, -2.3, 3.05)); d = (B_ - A).normalized(); yaw = math.atan2(d.y, d.x); u = np.linspace(-.1, 1, 60); cb = np.array([A + (B_ - A) * q for q in u]) + [0, 0, .066]; sd = V((-sin(yaw), cos(yaw), 0)); mesh("kabel2", *merge([tube(cb, .0007, 5), tube(cb + np.array(sd) * -.10, .0007, 5)]), GR); P = np.array([A + (B_ - A) * q + V((0, 0, .066)) + sd * o for o, r_ in ((0, np.arange(.16, .97, .085)), (-.10, np.arange(.06, .97, .085))) for q in r_]); hh = np.full(len(P), yaw); scatter("zitjes", CH, P, np.full(len(P), K), hh); scatter("zls", lam, P - [0, 0, 2.3 * K], np.full(len(P), K), hh)
+    A, B_ = V((.95, -8.3, .85)), V((.10, -2.3, 3.05)); d = (B_ - A).normalized(); yaw = math.atan2(d.y, d.x); u = np.linspace(-.1, 1, 60); cb = np.array([A + (B_ - A) * q for q in u]) + [0, 0, .066]; sd = V((-sin(yaw), cos(yaw), 0)); mesh("kabel2", *merge([tube(cb, .0007, 5), tube(cb + np.array(sd) * -.10, .0007, 5)]), flat("kabel2", "#141C30", .8)); P = np.array([A + (B_ - A) * q + V((0, 0, .066)) + sd * o for o, r_ in ((0, np.arange(.16, .97, .085)), (-.10, np.arange(.06, .97, .085))) for q in r_]); hh = np.full(len(P), yaw); scatter("zitjes", CH, P, np.full(len(P), K), hh); scatter("zls", lam, P - [0, 0, 2.3 * K], np.full(len(P), K), hh)
     r = np.random.default_rng(5); n = 900; fl = mesh("vlok", *lathe([(.001, -1), (.8, -.5), (.8, .5), (.001, 1)], 5), flat("vlok", "#FFFFFF", .8, .35)); U = r.random((n, 6)); so = scatter("vlokken", fl, np.zeros((n, 3)), r.uniform(.00012, .0003, n), np.zeros(n)); l = bpy.data.lights.new("eigen", "POINT"); l.energy = .0045; l.color = lin("#FFD9A8")[:3]; l.shadow_soft_size = .004; lo = obj("eigen", l); CAM.data.clip_start = .0008
     def go(t):
-        D["up"](t + 7); D["sky"](1.); [(setv(k, 1.2), setv(k + "_dim", .85)) for k in RUNS]; setv("g", 1.1); [setv("ll%d" % i, 5. if i else 26.) for i in range(7)]
+        D["up"](t + 7); D["sky"](1.); [(setv(k, 1.2), setv(k + "_dim", .85)) for k in RUNS]; setv("g", 1.1); [setv("ll%d" % i, 0. if i else 26.) for i in range(7)]
         p = A + (B_ - A) * (.006 * t + .03); sw = .035 * sin(t * 1.5); M = Matrix.Translation(p) @ Rz(yaw) @ Matrix.Diagonal((K, K, K, 1)) @ Ry(sw * .5); E = M @ V((0, 0, .0)); C = Matrix.Translation(E) @ Rz(yaw + .03 * sin(t * .6) - .02) @ Ry(mix(.20, -.13, eio(seg(t, .15, 2.3)))) @ Rx(sw * .25); CAM.matrix_world = C @ Matrix(((0, 0, -1, 0), (-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))); CAM.data.lens = 19; lo.matrix_world = M @ Matrix.Translation((.25, .0, .55))
         for i, q in enumerate((1, -1)): ski[i].matrix_world = M @ Matrix.Translation((.98, q * .19, -1.30 + .02 * sin(t * 2 + i))) @ Rz(q * (.05 + .03 * sin(t * 1.7 + i))) @ Ry(.10 + .07 * sin(t * 1.9 + i * 1.3))
         bar.matrix_world = M @ Matrix.Translation((-.02, 0, -.12))
