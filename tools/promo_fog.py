@@ -57,11 +57,14 @@ def breath(x, t, W, H, f):                                 # adem die in de hoof
         a = np.clip(1.25 - d - .95 * n * (.4 + u), 0, 1) ** 1.2 * (.35 + .65 * n2) * math.sin(math.pi * u ** .55) * .42; x = x * (1 - a[..., None]) + a[..., None] * np.array([.62, .70, .86], np.float32) * .8 * f
     return x
 def fog(p, threads=4):
-    C, E, Z, J = read(p); nb.set_num_threads(threads); H, W = Z.shape; t = J["t"]; M = np.array(J["M"], np.float64); D = np.where(Z > .985, 1e5, Z * J["far"]).astype(np.float32); k = J["sensor"] / J["lens"]; sd = int(round(t * 30)) % 8
+    C, E, Z, J = read(p); E = np.minimum(cv2.GaussianBlur(cv2.medianBlur(E, 3), (0, 0), .0014 * Z.shape[1]), C * 1.01) if J["shot"] == "w1" else E; nb.set_num_threads(threads); H, W = Z.shape; t = J["t"]; M = np.array(J["M"], np.float64); D = np.where(Z > .985, 1e5, Z * J["far"]).astype(np.float32); k = J["sensor"] / J["lens"]; sd = int(round(t * 30)) % 8
     if J["shot"] == "w1":
         cx = M[0, 3]; front = mix(390, 135, t / 3) if t < 3 else 135 - 70 * (t - 3); thick = mix(1 / 12., 1 / 3.6, sm(seg(t, 3.0, 5.2))); thick = mix(thick, 1 / 6., sm(seg(t, 8.0, 9.6))); thick = mix(thick, 1 / 11., sm(seg(t, 14.8, 16)))
         q = sm(seg(t, 9, 16)); day = 1 - sm(seg(t, 3.0, 5)); ca = mix(lin("#6F7FA6"), lin("#30406B"), q) * mix(.62, .30, day); cs = lin("#FF9C62") * mix(.40, 2.1, day) * (1 - .8 * q); lamp = mix(.10, .34, 1 - day)
-        P = np.array([1., thick, .15, 9. * t, front, BASEZ, TOPZ, mix(.45, .80, sm(seg(t, 8.5, 10))), 16., 1.9]); L = np.array([mix(.9, -.25, day), .45, mix(.10, .75, day)]); L = L / np.linalg.norm(L); O, T = march(NZ, D, M, k, W, H, P, L, cs, ca, lin("#EAF1FF"), lamp, .25, 420., 88 if t < 5 or t > 15 else 56, sd, 7.)
+        P = np.array([1., thick, .15, 9. * t + 260., front, BASEZ, TOPZ, mix(.45, .62, sm(seg(t, 8.5, 10))), 16., 1.9]); L = np.array([mix(.9, -.25, day), .45, mix(.10, .75, day)]); L = L / np.linalg.norm(L); go = lambda D: march(NZ, D, M, k, W, H, P, L, cs, ca, lin("#EAF1FF"), lamp, .25, 420., 88 if t < 5 or t > 15 else 56, sd, 7.)
+        # randen: een punt dat half boom en half lucht is (ook door beweging) krijgt de mist van allebei, naar verhouding
+        Z = cv2.medianBlur(Z, 3); K = np.ones((2 * (W // 60) + 1,) * 2, np.uint8); F = cv2.dilate(np.where(Z < .05, Z, 0), K); B = cv2.dilate(Z, np.ones((2 * (W // 18) + 1,) * 2, np.uint8)); mx = (Z >= .05) & (B > .3) & (F > 0) & (Z < B - .01); a = np.where(mx, np.clip((B - Z) / (B - F + 1e-6), 0, 1), 1.).astype(np.float32); D = np.where(mx, F * J["far"], np.where(Z > .985, 1e5, Z * J["far"])).astype(np.float32); O, T = go(D)
+        if mx.any(): O2, T2 = go(np.where(mx, 1e5, 0).astype(np.float32)); O = np.where(mx[..., None], O * a[..., None] + O2 * (1 - a[..., None]), O); T = np.where(mx, T * a + T2 * (1 - a), T)
     else:
         P = np.array([2., 7.5, 5.2, .05 * t, 0, 0, 2.18, 0, .22, 1.]); L = np.array([.35, 1, .22]); L = L / np.linalg.norm(L); O, T = march(NZ, D, M, k, W, H, P, L, lin("#FF9468") * 1.15, lin("#3E5088") * .62, lin("#EAF1FF"), 0., .2, 26., 72, sd, .16)
     far = (D > 1e4).astype(np.float32); g = lambda a: cv2.GaussianBlur(a, (0, 0), .0019 * W); wt = g(far) + 1e-6; T = np.where(far > 0, g(T * far) / wt, T); O = np.where(far[..., None] > 0, g(O * far[..., None]) / wt[..., None], O)      # korrel van het marcheren weg tegen de lucht
