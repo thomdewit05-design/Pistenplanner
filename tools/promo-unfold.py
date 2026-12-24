@@ -112,7 +112,7 @@ def u2():
     D = data(); rider, spray, at, G = slope(); K = sheet(D); z0, z1 = at(J0)[2], at(J1)[2]
     def go(t):
         s = float(np.interp(t, TT, PS)); u = (s - J0) / (J1 - J0); air = max(0, mix(z0, z1, u) + 4.2 * 4 * u * (1 - u) * .8 - at(s)[2]) if 0 < u < 1 else 0.; fl = cl(air / 1.5); land = math.exp(-((s - J1 - 4) / 7) ** 2) if s > J1 - 2 else 0; pre = math.exp(-((s - J0 + 7) / 7) ** 2)
-        setv("goud", 1.1); others(G, t, ((58, 14), (240, 10), (212, 12))); B, b = rider(s, t if t < 3.1 else 3.1 + (t - 3.1) * .35 if t < 5.4 else 3.9 + t - 5.4, air, pitch=mix(-.14, -.02, fl), look=mix(12, 30, fl), crouch=cl(land + .8 * pre + .14), lens=mix(16.5, 18, fl), vel=28, arms_=.8 * fl, roll=.07 * sin(s * .06) * fl); spray(B, b if land < .3 else .5, t, (1 - fl) * (1 + 1.4 * land))
+        setv("goud", 1.1); setv("goud_dim", .42); others(G, t, ((58, 14), (240, 10), (212, 12))); B, b = rider(s, t if t < 3.1 else 3.1 + (t - 3.1) * .35 if t < 5.4 else 3.9 + t - 5.4, air, pitch=mix(-.14, -.02, fl), look=mix(12, 30, fl), crouch=cl(land + .8 * pre + .14), lens=mix(16.5, 18, fl), vel=28, arms_=.8 * fl, roll=.07 * sin(s * .06) * fl); spray(B, b if land < .3 else .5, t, (1 - fl) * (1 + 1.4 * land))
         e = seg(t, 3.35, 5.45); q = CAM.matrix_world @ T_(mix(1.0, -.80, e), mix(1.25, .50, e) + .05 * sin(t * 3), -mix(3.3, 1.05, e ** .9)); seat(K, (q @ Rx(-.5 + 1.5 * e) @ Ry(.7 - 1.5 * e) @ Rz(.5 + 1.3 * e) @ Sc(.078)) if 0 < e < 1 else Matrix.Translation((0, 0, -900))); setz(K, paper(t * .28, .8, .5))
     return go
 
@@ -163,7 +163,7 @@ def u1():
 def u3():
     D = alps()
     def go(t):
-        D["up"](t + 7); [(setv(k, 1.2), setv(k + "_dim", .45)) for k in LINES]; setv("g", 1.1); setv("g_dim", .8); e = eo(seg(t, 0, 2.8)); cam(ORB(mix(.42, .06, e) - .018 * t, mix(8.4, 13.4, e) + .10 * t, mix(1.7, 3.9, e)), (.1, mix(-2.6, -1., e), mix(1.4, 2.45, e)), 30)
+        D["up"](t + 7); [(setv(k, 1.2), setv(k + "_dim", .45)) for k in LINES]; setv("g", 1.1); setv("g_dim", .8); e = eo(seg(t, 0, 2.8)); cam(ORB(mix(.42, .06, e) - .018 * t, mix(7.6, 11.3, e) + .06 * t, mix(1.7, 3.5, e)), (.1, mix(-2.6, -1., e), mix(1.4, 2.45, e)), 30)
     return go
 
 # plek van de zon in beeld meeschrijven
