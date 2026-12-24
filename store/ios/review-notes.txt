@@ -7,7 +7,7 @@ How to test
 4. The language can be changed in the menu under Taal / Language. Available: Dutch, English, German, French, Italian, Spanish, Portuguese, Russian, Chinese and Japanese.
 
 Location
-Location is used to show the user on the map, for navigation and for the ski diary. Background location is used only while the user has started navigation, so the Live Activity (Lock Screen, Dynamic Island, Apple Watch) can show the next turn while the phone is locked with gloves on. It stops as soon as navigation ends.
+Location is used to show the user on the map, for navigation and for the ski diary. Background location is used only in two cases, both started by the user: (1) navigation, so the Live Activity (Lock Screen, Dynamic Island, Apple Watch) and the voice can give the next turn while the phone is locked; it stops on arrival or when the user stops it. (2) recording a ski day ("Start ski day" in the ski diary), so distance, descent and runs are tracked with the phone locked in a pocket; it stops when the user stops the recording, or by itself after three hours in the same place.
 
 Groups
 Group position sharing is optional. Only when the user creates or joins a group and enables position sharing is the position sent to group members, end-to-end encrypted (AES-GCM, key derived from the group code), via ntfy.sh.

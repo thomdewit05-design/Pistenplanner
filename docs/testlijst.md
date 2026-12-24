@@ -76,6 +76,10 @@ Loop dit door op een echte iPhone, en waar het kan op een Android-telefoon.
   - Doen: de accu onder 20% laten zakken (niet aan de lader).
   - Verwacht: binnen 5 minuten één keer de melding "Batterij …%: batterij sparen staat aan". De energiebesparingsmodus van iOS alleen zet het niet aan.
 
+- [ ] **Skidag met de telefoon op slot**
+  - Doen: start je skidag, vergrendel de telefoon, doe een lift en een piste, en ontgrendel weer.
+  - Verwacht: na een paar tellen staan de kilometers, de lift en de piste in je skidag. De blauwe balk of pijl was al die tijd zichtbaar.
+
 ## 6. Widgets, Siri en Watch
 - [ ] **Widgets**
   - Doen: een widget op het beginscherm en op het toegangsscherm zetten.

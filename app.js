@@ -422,7 +422,7 @@ async function openArea(id, opts={}){
   edges.forEach(e => { if(e.t!=="r" || !(e.name||e.ref)) return; const k = e.name+"|"+e.ref+"|"+e.diff; if(seen.has(k)) return; seen.add(k);
     skiNames.set(`Skiën: ${pisteLabel(e)} (${DIFF[e.diff].nl})`, e.i); });
   S.area.skiNames = skiNames;
-  setTimeout(siriPush, 1500);   // de namen voor Siri; niet tijdens het openen zelf
+  setTimeout(() => { siriPush(); if(dayRematch()) diaryLive(); }, 1500);   // namen voor Siri en pistes bij je skidag; niet tijdens het openen zelf
   const litNodes = new Set(); edges.forEach(e => { if(e.t==="r" && e.f.includes("l")){ litNodes.add(e.a); litNodes.add(e.b); } });
   const nightLifts = new Set(edges.filter(e => e.t==="l" && (litNodes.has(e.a) || litNodes.has(e.b))).map(e => e.i));
   Object.assign(S.area, {groups, groupKeys:[...groups.keys()].sort(), huts, litNodes, nightLifts, litKm:edges.filter(e => e.t==="r" && e.f.includes("l")).reduce((t, e) => t + e.len, 0)/1000});
@@ -1472,7 +1472,8 @@ async function onPos(p){
   M3.meAt(S.pos.lat, S.pos.lon);
   updateNav();
   groupOnPos();
-  diaryAdd(S.pos.lat, S.pos.lon, S.pos.acc, S.pos.alt);
+  if(!D.nat) diaryAdd(S.pos.lat, S.pos.lon, S.pos.acc, S.pos.alt);   // in de iPhone-app neemt de app zelf op (trackSync)
+  coarseCheck(S.pos.acc);
   if(!$("group").hidden) renderGroup();
 }
 // bij opnieuw plannen: wat je al gehad hebt (de top van je rondje, de gekozen piste, getekende punten) niet nog eens
@@ -2545,7 +2546,7 @@ $("sosShare").onclick = async () => {
 document.addEventListener("keydown", e => { if(e.key==="Escape" && !$("sos").hidden) closeSos(); });
 
 // ================= open en dicht vandaag =================
-const todayKey = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`; };
+const todayKey = (d = new Date()) => { return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`; };
 const statusStoreKey = id => `pp-status:${id}:${todayKey()}`;
 const closedKeys = () => { const A = S.area; return A ? [...A.groups.values()].filter(g => g.edges.some(i => S.closed.has(i))).map(g => g.key) : []; };
 // open of dicht zetten gaat altijd per hele lift of hele piste
@@ -3085,9 +3086,10 @@ $("myRoutes").addEventListener("toggle", renderRoutes);
 
 // ================= skidagboek =================
 // Het spoor van de dag: [seconden sinds start, lat*1e5, lon*1e5, hoogte, rand-index, soort (0 los, 1 lift, 2 piste)]
-const D = {rec:false, day:null, view:null, show:true, awake:false, lastSave:0, lastDraw:0};
+const D = {rec:false, nat:false, day:null, view:null, show:true, awake:false, lastSave:0, lastDraw:0};
 try{ const d = JSON.parse(localStorage.getItem("pp-diary") || "null");
   if(d) Object.assign(D, {rec:!!d.rec && d.date === todayKey(), show:d.show ?? true, awake:!!d.awake}); }catch(e){}
+D.nat = D.rec && window.PP_STORE === "ios";   // na een herstart eerst ophalen wat de app bewaarde, dan pas nieuwe punten
 const dSaveSettings = () => { try{ localStorage.setItem("pp-diary", JSON.stringify({rec:D.rec, date:todayKey(), show:D.show, awake:D.awake})); }catch(e){} };
 const dayKey = k => "pp-day:" + k;
 const niceDate = k => new Date(+k.slice(0,4), +k.slice(4,6)-1, +k.slice(6,8)).toLocaleDateString(LOCALE, {weekday:"long", day:"numeric", month:"long"});
@@ -3136,6 +3138,9 @@ function matchPoint(lat, lon){
   const p = [lat, lon]; let best = null;
   for(const e of A.edges){
     if(e.t === "w") continue;
+    // te ver weg om binnen 35 m te kunnen liggen: overslaan (na een ochtend met het scherm uit komen er duizenden punten tegelijk)
+    const bb = e.bb ||= e.pts.reduce((b, q) => [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])], [90, 180, -90, -180]);
+    if(lat < bb[0] - .0005 || lat > bb[2] + .0005 || lon < bb[1] - .001 || lon > bb[3] + .001) continue;
     let acc = 0, hit = null;
     for(let k = 0; k < e.pts.length-1; k++){
       const r = segDist(p, e.pts[k], e.pts[k+1]);
@@ -3149,18 +3154,71 @@ function matchPoint(lat, lon){
   const ele = ea != null && eb != null ? ea + (eb - ea) * (best.tot ? best.along / best.tot : 0) : null;
   return {e, ele};
 }
+// Het gebied van de dag volgt uit waar je echt bent, niet uit welk gebied er open stond toen je de opname startte.
+// Punten van buiten het open gebied krijgen rand-index -2 (nog niet bekeken) en worden alsnog gekoppeld als het gebied opengaat.
+function dayArea(day, lat, lon){
+  const A = S.area; if(!A || day.area === A.id || !A.bounds.pad(.15).contains([lat, lon]) || day.pts.some(p => p[5])) return;
+  day.area = A.id; day.areaName = A.row[1]; for(const p of day.pts) p[4] = -2;
+}
+function dayRematch(day = D.day || loadDay(todayKey())){
+  if(!day || !S.area) return false;
+  const l = day.pts[day.pts.length - 1]; if(l) dayArea(day, l[1]/1e5, l[2]/1e5);
+  if(day.area !== S.area.id) return false;
+  let n = 0;
+  for(const p of day.pts) if(p[4] === -2){ const m = matchPoint(p[1]/1e5, p[2]/1e5); p[4] = m ? m.e.i : -1; p[5] = m ? (m.e.t === "l" ? 1 : 2) : 0; if(m?.ele != null) p[3] = Math.round(m.ele); n++; }
+  if(n){ day.sum = daySummary(day); saveDay(day); }
+  return n > 0;
+}
 function diaryAdd(lat, lon, acc, alt, t = Date.now()){
   if(!D.rec) return;
   const day = today();
+  if(!diaryPoint(day, lat, lon, acc, alt, t)) return;
+  if(t - D.lastSave > 30000 || day.pts.length % 20 === 0){ D.lastSave = t; day.sum = daySummary(day); saveDay(day); }
+  diaryLive();
+}
+function diaryPoint(day, lat, lon, acc, alt, t){
   if(acc != null && acc > 40) return;                       // te onnauwkeurig
   const last = day.pts[day.pts.length-1], ts = Math.round((t - day.start)/1000);
   if(last){ const dt = ts - last[0], d = meters(last[1]/1e5, last[2]/1e5, lat, lon); if(dt < 4 || (d < 6 && dt < 30)) return; }
   if(!day.area && S.area){ day.area = S.area.id; day.areaName = S.area.row[1]; }
-  const m = day.area === S.area?.id ? matchPoint(lat, lon) : null;
+  dayArea(day, lat, lon);
+  const known = day.area === S.area?.id, m = known ? matchPoint(lat, lon) : null;
   const ele = m?.ele ?? (alt != null ? alt : (last ? last[3] : null));
-  day.pts.push([ts, Math.round(lat*1e5), Math.round(lon*1e5), ele == null ? null : Math.round(ele), m ? m.e.i : -1, m ? (m.e.t === "l" ? 1 : 2) : 0]);
-  if(t - D.lastSave > 30000 || day.pts.length % 20 === 0){ D.lastSave = t; day.sum = daySummary(day); saveDay(day); }
-  diaryLive();
+  // in een lift is één punt per 20 seconden genoeg: scheelt meer dan de helft van de opslag van een hele dag
+  const prev = day.pts[day.pts.length - 2];
+  if(m?.e.t === "l" && prev && last[4] === m.e.i && prev[4] === m.e.i && ts - prev[0] < 20) day.pts.pop();
+  day.pts.push([ts, Math.round(lat*1e5), Math.round(lon*1e5), ele == null ? null : Math.round(ele), m ? m.e.i : known ? -1 : -2, m ? (m.e.t === "l" ? 1 : 2) : 0]);
+  return true;
+}
+// ---- iPhone: opnemen met het scherm uit ----
+// Met de telefoon op slot slaapt deze pagina en komen er geen posities binnen. In de iPhone-app neemt NavPlugin.swift daarom zelf op
+// en bewaart de punten; hier halen we ze op zodra dat kan. Pas als ze in je dagboek staan, gooit de app zijn kopie weg.
+let trackJob = null;
+const trackOn = async on => { const r = await navNative("track", {on}); D.nat = !!(on && r?.on); };
+function trackSync(){ return window.PP_STORE !== "ios" ? Promise.resolve() : trackJob ||= trackRun().finally(() => { trackJob = null; }); }
+async function trackRun(){
+  const r = await navNative("trackTake"); if(!r?.pts) return;
+  if(r.pts.length){
+    const tk = todayKey(), days = new Map(); let ok = true;
+    for(const [t, lat, lon, acc, alt] of r.pts){
+      const k = todayKey(new Date(t));
+      let day = days.get(k); if(!day){ day = k === tk ? today() : loadDay(k) || {date:k, start:t, area:S.area?.id || null, areaName:S.area?.row[1] || "", pts:[], sum:null}; days.set(k, day); }
+      if(!day.pts.length && t < day.start) day.start = t;
+      diaryPoint(day, lat, lon, acc, alt, t);
+    }
+    for(const day of days.values()){ if(day.pts.length){ day.sum = daySummary(day); ok = saveDay(day) && ok; } }
+    if(ok) await navNative("trackDone", {n:r.pts.length});
+    diaryLive();
+  }
+  if(r.ended && D.rec) setTimeout(() => { if(D.rec){ stopRec(); toast("Je skidag is vanzelf gestopt: je was drie uur op dezelfde plek.", 5000); } }, 0);
+}
+setInterval(() => { if(D.nat && document.visibilityState === "visible") trackSync(); }, 5000);
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible" && D.nat) trackSync(); });
+// "Exacte locatie" uit in de instellingen: dan zit elke positie er kilometers naast en valt er niets op te nemen
+let coarseN = 0;
+function coarseCheck(acc){
+  coarseN = D.rec && acc > 500 ? coarseN + 1 : 0;
+  if(coarseN === 5) toast("Je locatie is te onnauwkeurig om je dag op te nemen. Zet Exacte locatie aan voor Skipilot in de instellingen van je telefoon.", 6000);
 }
 function daySummary(day){
   const P = day.pts, A = day.area && day.area === S.area?.id ? S.area : null;
@@ -3611,11 +3669,13 @@ function renderBadges(){
 function startRec(){
   motionOn();
   if(!startWatch()) return;
-  D.rec = true; D.view = null; today(); dSaveSettings(); keepAwake();
+  D.rec = true; D.view = null; today(); dSaveSettings(); keepAwake(); trackOn(true);
   toast("Het dagboek neemt op. Veel skiplezier!");
   diaryLive(); renderDiary(); liftAlertPlan();
 }
-function stopRec(){
+async function stopRec(){
+  if(D.stopping) return; D.stopping = true;
+  try{ if(D.nat){ await trackSync(); await navNative("track", {on:false}); await trackSync(); D.nat = false; } } finally { D.stopping = false; }   // eerst de laatste punten ophalen
   D.rec = false; const day = today(); day.sum = daySummary(day); saveDay(day); dSaveSettings(); keepAwake();
   okToast("Opname gestopt. Je dag is bewaard.");
   dayFly(day.sum);
@@ -6143,7 +6203,7 @@ document.querySelectorAll("[data-clear]").forEach(b => b.onclick = async () => {
   const what = b.dataset.clear;
   const drop = pre => { try{ for(let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if(k?.startsWith(pre)) localStorage.removeItem(k); } }catch(e){} };
   if(what === "routes"){ drop("pp-routes:"); toast("Je bewaarde routes zijn gewist."); }
-  if(what === "diary"){ if(D.rec) stopRec(); drop("pp-day:"); D.day = null; D.view = null; drawTrack(); diaryLive(); toast("Je skidagboek is gewist."); }
+  if(what === "diary"){ D.rec = false; dSaveSettings(); keepAwake(); trackOn(false); navNative("trackDone", {n:-1}); drop("pp-day:"); D.day = null; D.view = null; drawTrack(); diaryLive(); toast("Je skidagboek is gewist."); }
   if(what === "offline"){ try{ for(const k of await caches.keys()) if(k.startsWith("tiles") || k.startsWith("data")) await caches.delete(k); }catch(e){} drop("pp-huts"); drop("pp-wx:"); drop("pp-dl-"); await PPterrain.clear?.(); toast(tr("Gedownloade gebieden gewist. Je downloadt een gebied opnieuw zodra je het opent.")); }
   if(what === "all"){
     try{ localStorage.clear(); }catch(e){}
@@ -6254,5 +6314,7 @@ setTimeout(prefetch3d, 3000);
   } else if(G.code){ G.adoptAfter = Date.now(); gConnect(); drawMembers(); if(G.sharePos && S.watch == null) startWatch(); }
   try{ history.replaceState(null, "", "#" + S.area.id); }catch(e){}
   diaryLive(); drawTrack(); apply3d(); booted = true; pollAction();
+  // wat de iPhone-app nog bewaarde (ook van gisteren), en de opname daar weer aan of uit zetten
+  trackOn(D.rec).then(trackSync);
   if(D.rec){ startWatch(); keepAwake(); toast("Het skidagboek neemt weer op."); }
 })();

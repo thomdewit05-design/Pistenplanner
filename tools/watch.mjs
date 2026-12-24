@@ -5,6 +5,8 @@
 // - Weer, groep en noodgegevens gaan zonder lege waarden mee, alleen als er iets verandert; "laatste lift" trilt één keer.
 // - Siri: de namen van pistes, liften en hutten gaan mee, "go|gebied|soort|naam" start de navigatie daarheen, en een aankomst die
 //   de iPhone-app met het scherm uit al meldde, stopt de navigatie hier ook.
+// - Skidag: de iPhone-app neemt op met het scherm uit; de webpagina haalt de punten op en herkent pistes en liften, ook als er bij het
+//   starten een ander gebied open stond.
 // Niet getest: Siri zelf (spraak), de trillingen zelf en de verbinding tussen een echte iPhone en een echte Watch.
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -33,6 +35,10 @@ await ctx.addInitScript(() => {
     if(plugin !== "Nav") return Promise.reject(new Error("geen plug-in"));
     N.calls.push({m, o});
     if(m === "pending") return Promise.resolve({action:N.queue.shift() || null, arrived:N.arrived || ""});
+    // opname met het scherm uit
+    if(m === "track"){ N.track = o.on; return Promise.resolve({on:o.on}); }
+    if(m === "trackTake") return Promise.resolve({pts:JSON.parse(JSON.stringify(N.pts || [])), ended:!!N.ended});
+    if(m === "trackDone"){ N.pts = o.n < 0 ? [] : (N.pts || []).slice(o.n); return Promise.resolve({}); }
     if(m === "watch") return Promise.resolve(o.test ? {sent:N.reach} : {paired:true});
     return Promise.resolve({});
   }};
@@ -168,6 +174,25 @@ else {
   await p.evaluate(() => { __nav.arrived = liveSig; dispatchEvent(new Event("pparrived")); }); await wait(1800);
   if(await p.evaluate(() => S.follow)) problems.push("aankomst met het scherm uit stopt de navigatie in de app niet");
 }
+
+// 9. skidag met het scherm uit: een lift omhoog en een piste omlaag, terwijl de pagina sliep
+const d9 = await p.evaluate(async () => {
+  const w = ms => new Promise(r => setTimeout(r, ms)); if(S.follow) toggleFollow(); if(D.rec) await stopRec();
+  localStorage.removeItem("pp-day:" + todayKey()); D.day = null;
+  const A = S.area, lift = A.edges.filter(e => e.t === "l" && e.len > 1200 && A.nodes[e.b].ele - A.nodes[e.a].ele > 300 && A.outRuns[e.b].some(i => A.edges[i].len > 600 && A.edges[i].drop > 100)).sort((a, b) => a.i - b.i)[0];
+  const run = A.edges[A.outRuns[lift.b].find(i => A.edges[i].len > 600 && A.edges[i].drop > 100)];
+  S.area = {id:"ander-gebied", row:["ander-gebied", "Ander gebied"], bounds:L.latLngBounds([0, 0], [1, 1]), nodes:[], edges:[], huts:[]};   // verkeerd gebied open bij het starten
+  startRec(); await w(100); const on = __nav.track; S.area = A;
+  const walk = (pts, v, t) => { const out = []; let left = 0; for(let i = 1; i < pts.length; i++){ const a = pts[i-1], b = pts[i], d = meters(...a, ...b); for(let x = left; x < d; x += v * 5){ out.push([t, a[0] + (b[0]-a[0]) * x / d, a[1] + (b[1]-a[1]) * x / d, 8, 1800]); t += 5000; left = x + v * 5 - d; } } return [out, t]; };
+  const t0 = Math.max(Date.now() - 3600000, new Date().setHours(0, 0, 1, 0)); const [up, t1] = walk(lift.pts, 5, t0), [down] = walk(run.pts, 12, t1 + 20000);
+  __nav.pts = [...up, ...down]; const sent = __nav.pts.length;
+  dispatchEvent(new Event("x")); await trackSync(); const s = D.day.sum, again = D.day.pts.length; __nav.pts = [...up, ...down]; await trackSync();   // nog een keer dezelfde punten: niet dubbel
+  const res = {on, sent, left:__nav.pts.length, n:again, n2:D.day.pts.length, area:D.day.area === A.id, km:s.km, want:run.len / 1000, lifts:s.lifts, runs:s.runs, pistes:s.pisteList.length, vmax:s.vmax};
+  // verkeerd gebied tijdens het ophalen: na het openen van het goede gebied alsnog herkend
+  D.day.pts.forEach(p => { p[4] = -2; p[5] = 0; }); dayRematch(); res.rematch = D.day.pts.some(p => p[5] === 1) && D.day.pts.some(p => p[5] === 2);
+  __nav.ended = true; await trackSync(); await w(300); res.rec = D.rec; res.off = __nav.track; __nav.ended = false; return res; });
+if(!d9.on || d9.off || d9.rec) problems.push(`de opname in de iPhone-app gaat niet goed aan of uit: ${JSON.stringify(d9)}`);
+if(d9.left || d9.n < 20 || d9.n !== d9.n2 || !d9.area || d9.lifts !== 1 || d9.runs !== 1 || !d9.pistes || Math.abs(d9.km - d9.want) > .25 * d9.want || Math.abs(d9.vmax - 43) > 6 || !d9.rematch) problems.push(`de skidag met het scherm uit klopt niet: ${JSON.stringify(d9)}`);
 
 // 7. een onbekende opdracht doet niets
 const errs = problems.length; await p.evaluate(() => __cmd("bestaat-niet")); await wait(300);

@@ -175,7 +175,7 @@ Kies in Xcode bij *Signing & Capabilities* je team en druk op ▶.
 
 ## Navigatie op het toegangsscherm, Dynamic Island en Siri
 
-Sinds deze versie toont Skipilot tijdens het navigeren de volgende afslag op het toegangsscherm en in het Dynamic Island (Live Activity), ook als de telefoon op slot zit. Daarvoor gebruikt de app **locatie op de achtergrond**, alleen zolang de navigatie loopt (je ziet dan de blauwe balk of pijl bovenin).
+Sinds deze versie toont Skipilot tijdens het navigeren de volgende afslag op het toegangsscherm en in het Dynamic Island (Live Activity), ook als de telefoon op slot zit. Daarvoor gebruikt de app **locatie op de achtergrond**, alleen zolang de navigatie of de opname van je skidag loopt (je ziet dan de blauwe balk of pijl bovenin).
 
 Apple vraagt bij de beoordeling waarom een app locatie op de achtergrond gebruikt. De uitleg staat in de notities voor de beoordelaar in `review-notes.txt` (één set, in het Engels); plak die bij **App Review Information → Notes**.
 

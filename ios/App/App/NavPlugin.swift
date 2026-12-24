@@ -22,6 +22,9 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pending", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "track", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "trackTake", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "trackDone", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "places", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tracking", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "review", returnType: CAPPluginReturnPromise),
@@ -63,6 +66,7 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
         NotificationCenter.default.addObserver(forName: Self.actionNote, object: nil, queue: .main) { [weak self] _ in
             self?.bridge?.triggerWindowJSEvent(eventName: "ppaction")
         }
+        loadTrack()
         // na een crash of geforceerd sluiten kan er nog een oude navigatie op het toegangsscherm staan
         #if canImport(ActivityKit)
         if #available(iOS 16.2, *) {
@@ -125,7 +129,6 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
     private var run = 0             // telt mee bij starten en stoppen: opruimen hoort bij de navigatie van toen
     private var still: CLLocation?
     private var stillWork: DispatchWorkItem?
-    private var dayOn = false       // er loopt een skidagopname: dan de GPS laten lopen
 
     private func clearStill() { stillWork?.cancel(); stillWork = nil; still = nil }
     private func watchStill(_ loc: CLLocation) {
@@ -145,17 +148,121 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
         let r = run
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
             guard let self = self, self.run == r else { return }
-            if !self.dayOn { self.stopLocation() }
+            self.stopLocation()
             #if canImport(ActivityKit)
             if #available(iOS 16.2, *) { self.endLive(after: 120) }
             #endif
             WatchLink.shared.send(["nav": [String: Any]()])
         }
     }
+    // alleen als niemand de GPS meer nodig heeft: de navigatie niet, en de skidagopname ook niet
     private func stopLocation() {
-        guard let m = manager else { return }
+        guard let m = manager, steps.isEmpty, !trackOn else { return }
         m.stopUpdatingLocation()
         if backgroundAllowed { m.allowsBackgroundLocationUpdates = false }
+    }
+
+    // ---------- skidag opnemen ----------
+    // De webapp krijgt geen posities als de telefoon op slot is. Daarom neemt de app zelf op, in een bestand op de telefoon.
+    // Vanuit de webapp: "track" {on} | "trackTake" -> {pts: [[ms, lat, lon, nauwkeurigheid, hoogte]], ended} | "trackDone" {n} (n = -1: alles weg).
+    private var trackOn = false, trackEnded = false
+    private var points: [[Double]] = []
+    private var anchor: CLLocation?, movedAt = Date(), idleTimer: Timer?
+    private static let trackFile: URL = {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("skidag.csv")
+    }()
+    private static func line(_ p: [Double]) -> String { p.map { String($0) }.joined(separator: ",") + "\n" }
+    private func loadTrack() {
+        guard let s = try? String(contentsOf: Self.trackFile, encoding: .utf8) else { return }
+        points = s.split(separator: "\n").map { $0.split(separator: ",").compactMap { Double($0) } }.filter { $0.count >= 4 }
+    }
+    private func saveTrack() {
+        if points.isEmpty { try? FileManager.default.removeItem(at: Self.trackFile); return }
+        // ook te schrijven met de telefoon op slot
+        try? Data(points.map(Self.line).joined().utf8).write(to: Self.trackFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+    @objc func track(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? false
+        DispatchQueue.main.async {
+            self.trackOn = on; self.idleTimer?.invalidate(); self.idleTimer = nil
+            if on {
+                self.trackEnded = false; self.anchor = nil; self.movedAt = Date(); self.block = []
+                self.startLocation()
+                // vergeten te stoppen: drie uur op dezelfde plek is geen skidag meer, dan de GPS uit om de batterij te sparen
+                self.idleTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+                    guard let self = self, self.trackOn, Date().timeIntervalSince(self.movedAt) > 3 * 3600 else { return }
+                    self.trackOn = false; self.trackEnded = true
+                    self.idleTimer?.invalidate(); self.idleTimer = nil
+                    self.stopLocation()
+                }
+            } else { self.stopLocation() }
+            call.resolve(["on": on])
+        }
+    }
+    @objc func trackTake(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { call.resolve(["pts": self.points, "ended": self.trackEnded]) }
+    }
+    @objc func trackDone(_ call: CAPPluginCall) {
+        let n = call.getInt("n") ?? 0
+        DispatchQueue.main.async {
+            if n < 0 { self.points = [] } else { self.points.removeFirst(min(n, self.points.count)) }
+            self.saveTrack()
+            call.resolve()
+        }
+    }
+    private func record(_ loc: CLLocation) {
+        guard trackOn, loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 40 else { return }
+        if let a = anchor, loc.distance(from: a) < 150 {} else { anchor = loc; movedAt = Date() }
+        let t = (loc.timestamp.timeIntervalSince1970 * 1000).rounded()
+        if let l = points.last {
+            let dt = t - l[0], d = loc.distance(from: CLLocation(latitude: l[1], longitude: l[2]))
+            if dt < 4000 || (d < 6 && dt < 30000) { return }   // zelfde regel als diaryPoint in app.js
+        }
+        var p = [t, loc.coordinate.latitude, loc.coordinate.longitude, loc.horizontalAccuracy.rounded()]
+        if loc.verticalAccuracy > 0 { p.append(loc.altitude.rounded()) }
+        points.append(p)
+        if let h = try? FileHandle(forWritingTo: Self.trackFile) {
+            defer { try? h.close() }
+            _ = try? h.seekToEnd(); try? h.write(contentsOf: Data(Self.line(p).utf8))
+        } else { saveTrack() }
+        liveAdd(loc)
+    }
+    // Zolang de webapp slaapt, telt de app zelf globaal door voor het toegangsscherm en het horloge. Zodra de webapp wakker is,
+    // komen de precieze cijfers daarvandaan (die weet wat een lift is; hier telt alleen wat omlaag gaat).
+    private struct Day { var km = 0.0, hm = 0, vmax = 0, runs = 0, since = Date(), area = "", lang = "nl" }
+    private var dayNow: Day?
+    private var block: [CLLocation] = []
+    private func liveAdd(_ loc: CLLocation) {
+        block.append(loc)
+        guard let a = block.first, dayNow != nil else { return }
+        let dt = loc.timestamp.timeIntervalSince(a.timestamp)
+        guard dt >= 24 else { return }
+        var d = 0.0; for i in 1..<block.count { d += block[i].distance(from: block[i - 1]) }
+        let de = loc.altitude - a.altitude
+        if dt < 120, de < -4, d / dt < 36 {
+            dayNow?.km += d / 1000; dayNow?.hm += Int(-de.rounded())
+            let v = block.filter { $0.speed > 0 && $0.speed < 36 && $0.horizontalAccuracy < 15 }.map { $0.speed }.max() ?? 0
+            dayNow?.vmax = max(dayNow?.vmax ?? 0, Int((v * 3.6).rounded()))
+            showDay()
+        }
+        block = [loc]
+    }
+    private func showDay() {
+        guard let d = dayNow else { return }
+        WatchLink.shared.send(["day": ["km": d.km, "hm": d.hm, "vmax": d.vmax, "runs": d.runs, "since": d.since.timeIntervalSince1970, "area": d.area]])
+        #if canImport(ActivityKit)
+        if #available(iOS 16.2, *) {
+            let state = DayAttributes.ContentState(km: d.km, hm: d.hm, vmax: d.vmax, runs: d.runs, since: d.since)
+            let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(1800))
+            if let a = dayActivity as? Activity<DayAttributes> {
+                Task { await a.update(content) }
+            } else if ActivityAuthorizationInfo().areActivitiesEnabled {
+                dayActivity = try? Activity.request(attributes: DayAttributes(area: d.area, lang: d.lang), content: content, pushType: nil)
+            }
+        }
+        #endif
     }
 
     // De namen die Siri mag herkennen (siriPlaces in app.js): {lang, area, items: [{id, k, n}]}
@@ -287,33 +394,25 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
     // Vanuit de webapp: Capacitor.nativePromise("Nav", "day", {action: "update" | "stop", km, hm, vmax, runs, since, area, lang})
     private var dayActivity: Any? = nil
     @objc func day(_ call: CAPPluginCall) {
-        let on = call.getString("action") != "stop"
-        DispatchQueue.main.async { self.dayOn = on }
-        if call.getString("action") == "stop" { WatchLink.shared.send(["day": [String: Any]()]) }
-        else { WatchLink.shared.send(["day": ["km": call.getDouble("km") ?? 0, "hm": call.getInt("hm") ?? 0, "vmax": call.getInt("vmax") ?? 0,
-                                              "runs": call.getInt("runs") ?? 0, "since": (call.getDouble("since") ?? 0) / 1000,
-                                              "area": call.getString("area") ?? ""]]) }
-        #if canImport(ActivityKit)
-        if #available(iOS 16.2, *) {
-            let action = call.getString("action") ?? "update"
-            if action == "stop" {
-                if let a = dayActivity as? Activity<DayAttributes> { Task { await a.end(nil, dismissalPolicy: .immediate) } }
-                dayActivity = nil
-                return call.resolve()
+        let stop = call.getString("action") == "stop"
+        let d = Day(km: call.getDouble("km") ?? 0, hm: call.getInt("hm") ?? 0, vmax: call.getInt("vmax") ?? 0, runs: call.getInt("runs") ?? 0,
+                    since: Date(timeIntervalSince1970: (call.getDouble("since") ?? Date().timeIntervalSince1970 * 1000) / 1000),
+                    area: call.getString("area") ?? "", lang: call.getString("lang") ?? "nl")
+        DispatchQueue.main.async {
+            self.block = []
+            if stop {
+                self.dayNow = nil
+                WatchLink.shared.send(["day": [String: Any]()])
+                #if canImport(ActivityKit)
+                if #available(iOS 16.2, *), let a = self.dayActivity as? Activity<DayAttributes> { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+                #endif
+                self.dayActivity = nil
+            } else {
+                self.dayNow = d
+                self.showDay()
             }
-            let since = Date(timeIntervalSince1970: (call.getDouble("since") ?? Date().timeIntervalSince1970 * 1000) / 1000)
-            let state = DayAttributes.ContentState(km: call.getDouble("km") ?? 0, hm: call.getInt("hm") ?? 0,
-                                                   vmax: call.getInt("vmax") ?? 0, runs: call.getInt("runs") ?? 0, since: since)
-            let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(1800))
-            if let a = dayActivity as? Activity<DayAttributes> {
-                Task { await a.update(content) }
-            } else if ActivityAuthorizationInfo().areActivitiesEnabled {
-                dayActivity = try? Activity.request(attributes: DayAttributes(area: call.getString("area") ?? "", lang: call.getString("lang") ?? "nl"),
-                                                    content: content, pushType: nil)
-            }
+            call.resolve()
         }
-        #endif
-        call.resolve()
     }
 
     // ---------- Apple Gezondheid ----------
@@ -369,6 +468,7 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
     }
 
     public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        locations.forEach(record)
         guard let loc = locations.last, loc.horizontalAccuracy >= 0, loc.horizontalAccuracy < 80 else { return }
         push(loc)
     }
