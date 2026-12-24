@@ -3,7 +3,9 @@
 // - De schakelaars en de oefenknoppen komen aan.
 // - Opdrachten van de Watch (stoppen, naar het dal, opname) roepen de juiste functie aan.
 // - Weer, groep en noodgegevens gaan zonder lege waarden mee, alleen als er iets verandert; "laatste lift" trilt één keer.
-// Niet getest: de trillingen zelf en de verbinding tussen een echte iPhone en een echte Watch.
+// - Siri: de namen van pistes, liften en hutten gaan mee, "go|gebied|soort|naam" start de navigatie daarheen, en een aankomst die
+//   de iPhone-app met het scherm uit al meldde, stopt de navigatie hier ook.
+// Niet getest: Siri zelf (spraak), de trillingen zelf en de verbinding tussen een echte iPhone en een echte Watch.
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -30,7 +32,7 @@ await ctx.addInitScript(() => {
   window.Capacitor = {nativePromise:(plugin, m, o) => {
     if(plugin !== "Nav") return Promise.reject(new Error("geen plug-in"));
     N.calls.push({m, o});
-    if(m === "pending") return Promise.resolve({action:N.queue.shift() || null});
+    if(m === "pending") return Promise.resolve({action:N.queue.shift() || null, arrived:N.arrived || ""});
     if(m === "watch") return Promise.resolve(o.test ? {sent:N.reach} : {paired:true});
     return Promise.resolve({});
   }};
@@ -140,6 +142,32 @@ const ll = await p.evaluate(async () => { const m = areaMin() + 20, hh = String(
   const a = taps(); watchTick(); await new Promise(r => setTimeout(r, 100)); const b = taps(); watchTick(); await new Promise(r => setTimeout(r, 100)); const c = taps();
   return {follow:S.follow, first:b - a, again:c - b, ok:m < 24 * 60}; });
 if(ll.ok && ll.follow && (ll.first !== 1 || ll.again !== 0)) problems.push(`het signaal 'laatste lift' komt niet precies één keer: ${JSON.stringify(ll)}`);
+
+// 8. Siri: bestemming bij naam
+const pl = (await last("places"))?.o;
+if(!pl?.items?.length) problems.push("de namen voor Siri gaan niet naar de plug-in");
+else {
+  const kinds = pl.items.slice(0, 150).reduce((m, x) => (m[x.k] = (m[x.k] || 0) + 1, m), {});
+  if(!kinds.r || !kinds.l || new Set(pl.items.map(x => x.id)).size !== pl.items.length) problems.push(`de namen voor Siri kloppen niet: ${JSON.stringify(kinds)}`);
+  const area = await p.evaluate(() => S.area.id);
+  for(const k of ["r", "l", "h"]){
+    // een bestemming die vanaf hier echt bereikbaar is
+    const it = await p.evaluate(({items, k}) => { const from = nearestNode(S.pos.lat, S.pos.lon).n, re = reachFrom(from);
+      return items.filter(x => x.k === k).map(x => ({x, t:siriTarget(...x.id.split("|").slice(1, 2), x.id.split("|").slice(2).join("|"), from)})).find(o => o.t && o.t.node !== from && re[o.t.node] < Infinity) || null; }, {items:pl.items, k});
+    if(!it){ if(k !== "h") problems.push(`geen bereikbare bestemming van soort ${k}`); continue; }
+    await p.evaluate(() => { if(S.follow) toggleFollow(); }); await p.evaluate(a => __cmd(a), "go|" + it.x.id); await wait(900);
+    const r = await p.evaluate(() => ({follow:S.follow, to:S.to, steps:S.steps.length}));
+    if(!r.follow || r.to !== it.t.node || !r.steps) problems.push(`Siri "${it.x.n}" start de navigatie niet goed: ${JSON.stringify({...r, wil:it.t.node})}`);
+  }
+  const busy = await p.evaluate(() => S.follow);
+  await p.evaluate(a => __cmd(a), `go|${area}|r|bestaat-niet`); await wait(500);
+  if(await p.evaluate(() => S.follow) !== busy) problems.push("een onbekende bestemming verandert de lopende navigatie");
+  // aankomst gemeld door de iPhone-app
+  await p.evaluate(() => { __nav.arrived = "oude route"; dispatchEvent(new Event("pparrived")); }); await wait(1600);
+  if(!await p.evaluate(() => S.follow)) problems.push("een aankomst van een oude route stopt de nieuwe navigatie");
+  await p.evaluate(() => { __nav.arrived = liveSig; dispatchEvent(new Event("pparrived")); }); await wait(1800);
+  if(await p.evaluate(() => S.follow)) problems.push("aankomst met het scherm uit stopt de navigatie in de app niet");
+}
 
 // 7. een onbekende opdracht doet niets
 const errs = problems.length; await p.evaluate(() => __cmd("bestaat-niet")); await wait(300);

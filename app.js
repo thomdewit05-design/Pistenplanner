@@ -422,6 +422,7 @@ async function openArea(id, opts={}){
   edges.forEach(e => { if(e.t!=="r" || !(e.name||e.ref)) return; const k = e.name+"|"+e.ref+"|"+e.diff; if(seen.has(k)) return; seen.add(k);
     skiNames.set(`Skiën: ${pisteLabel(e)} (${DIFF[e.diff].nl})`, e.i); });
   S.area.skiNames = skiNames;
+  setTimeout(siriPush, 1500);   // de namen voor Siri; niet tijdens het openen zelf
   const litNodes = new Set(); edges.forEach(e => { if(e.t==="r" && e.f.includes("l")){ litNodes.add(e.a); litNodes.add(e.b); } });
   const nightLifts = new Set(edges.filter(e => e.t==="l" && (litNodes.has(e.a) || litNodes.has(e.b))).map(e => e.i));
   Object.assign(S.area, {groups, groupKeys:[...groups.keys()].sort(), huts, litNodes, nightLifts, litKm:edges.filter(e => e.t==="r" && e.f.includes("l")).reduce((t, e) => t + e.len, 0)/1000});
@@ -1457,6 +1458,10 @@ async function onPos(p){
     if(S.fromMe && (first || S.from == null)){ S.from = nn.n; update(); }
     // van de route af (en wel in het skigebied): opnieuw plannen vanaf waar je nu bent
     else if(S.follow && S.path && nn.d < 400 && distToRoute() > OFF_ROUTE){
+      // met de telefoon op slot kan de iPhone-app de aankomst al gemeld hebben terwijl deze pagina sliep: dan niet opnieuw plannen.
+      // En sta je naast je bestemming, dan ben je er; een route van nul meter bestaat niet.
+      if(await nativeArrived()) return;
+      if(nn.n === S.to && !S.target){ speak("Je bent op je bestemming."); arrived(); return; }
       // pas opnieuw rekenen als je sinds de vorige keer echt verplaatst bent: anders herhaalt dit zich bij elke positie
       const moved = !S.offPos || meters(S.offPos.lat, S.offPos.lon, S.pos.lat, S.pos.lon) > 80;
       if(++S.offCount >= 2 && moved){ S.offPos = {lat:S.pos.lat, lon:S.pos.lon}; dropPassed(); S.fromMe = true; S.from = nn.n; S.offCount = 0; toast("Je bent van de route af. Nieuwe route berekend."); speak("Je bent van de route af. Nieuwe route berekend."); update(); }
@@ -1502,6 +1507,16 @@ function navState(){
   S.navIdx = best.i;
   return {i:best.i, rem, off:best.d, k:best.k, t:best.t};
 }
+// ben je er? Binnen ARRIVE_AT meter van het eind, of (behalve in een lift) vlakbij en al een tijdje stil:
+// een liftstation of hut ligt vaak een stukje naast het punt waar de route eindigt. Zelfde regels in NavPlugin.swift.
+const ARRIVE_AT = 40, ARRIVE_NEAR = 80, ARRIVE_STILL = 20000;
+function atEnd(ns, frac){
+  if(ns.i !== S.steps.length - 1){ S.still = null; return false; }
+  if(ns.rem < ARRIVE_AT) return true;
+  if(ns.rem > ARRIVE_NEAR || frac > .5 || S.steps[ns.i].t === "l"){ S.still = null; return false; }
+  if(!S.still || meters(S.still.lat, S.still.lon, S.pos.lat, S.pos.lon) > 15) S.still = {lat:S.pos.lat, lon:S.pos.lon, t:Date.now()};
+  return Date.now() - S.still.t >= ARRIVE_STILL;
+}
 function updateNav(){
   const ban = $("navBanner");
   document.querySelectorAll("ol.steps li.current").forEach(li => li.classList.remove("current"));
@@ -1537,16 +1552,17 @@ function updateNav(){
   // gesproken aanwijzingen
   // in de iPhone-app zegt NavPlugin.swift de afslagen zelf (ook met het scherm uit); dan hier niet nog een keer
   const own = !(IOS_VOICE && liveSig != null);
-  if(S.spoken.step !== ns.i){ S.spoken.step = ns.i; if(own) speak(stepSay(s)); }
+  if(atEnd(ns, frac)){ if(S.spoken.pre !== ns.i){ S.spoken.pre = ns.i; if(own) speak("Je bent op je bestemming."); arrived(); } }
+  else if(S.spoken.step !== ns.i){ S.spoken.step = ns.i; if(own) speak(stepSay(s)); }
   else if(nx && ns.rem < ANNOUNCE_AT && S.spoken.pre !== ns.i){ S.spoken.pre = ns.i; if(own) speak(`Over ${Math.round(ns.rem/10)*10} meter: ${nx.say}.`); }
-  else if(!nx && ns.rem < 30 && S.spoken.pre !== ns.i){ S.spoken.pre = ns.i; if(own) speak("Je bent op je bestemming."); arrived(); }
 }
-function toggleFollow(){
+function toggleFollow(end){
   setTimeout(renderSpeedo, 0);
   document.body.classList.toggle("following", !S.follow);
-  if(S.follow){ S.follow = false; keepAwake(false); $("locBtn").classList.remove("follow"); hush(); povApply(); update(); updateNav(); return; }   // geen advertentie na het stoppen: je staat dan vaak nog op de piste
+  if(S.follow){ S.follow = false; keepAwake(false); $("locBtn").classList.remove("follow"); if(end !== "arrived") hush(); povApply(); update(); updateNav(); return; }   // geen advertentie na het stoppen: je staat dan vaak nog op de piste
   if(!startWatch()) return;
-  S.follow = true; S.spoken = {step:-1, pre:-1}; keepAwake(true); $("locBtn").classList.add("follow"); buzz("medium");
+  S.follow = true; S.spoken = {step:-1, pre:-1}; S.arrivedSig = null; S.still = null;   // dezelfde route nog een keer: ook dan stoppen bij aankomst
+  keepAwake(true); $("locBtn").classList.add("follow"); buzz("medium");
   if(!isSide()) setSheet(false);
   povApply();
   if(S.pos) showAt([S.pos.lat, S.pos.lon], POV.on ? povZoom() : Math.max(map.getZoom(), 16));
@@ -1752,13 +1768,13 @@ function navLive(){
   const vl = voiceLang();
   const steps = S.steps.map((s, i) => {
     const nx = S.steps[i+1];
-    return {line:s.line.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]), title:tr(s.title), min:s.min, len:s.len,
+    return {line:s.line.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]), title:tr(s.title), min:s.min, len:s.len, t:s.t,
       next:nx ? uc(tr(nx.say)) : tr("Je bent er bijna"), icon:SF_ICON[nx ? nx.icon : "flag"] || "arrow.up",
       badge:s.t === "r" ? s.e.ref || "" : "", color:s.t === "r" ? s.color : "#14202B",
       // wat de stem zegt, al in de taal van de stem; 99990 vervangt de app door de afstand van dat moment
       say:trTo(stepSay(s), vl), pre:nx ? trTo(`Over 99990 meter: ${nx.say}.`, vl) : ""};
   });
-  navNative("start", {steps, voice:{on:!!S.voice, ...voiceOpts()}, announce:ANNOUNCE_AT, arrive:trTo("Je bent op je bestemming.", vl), dest:tr(S.to != null ? nodeLabel(S.to) : ""), lang:LANG, tap:S.watchTap, pre:WATCH.pre, strong:WATCH.strong, bg:WATCH.bg});
+  navNative("start", {steps, sig, voice:{on:!!S.voice, ...voiceOpts()}, announce:ANNOUNCE_AT, arrive:trTo("Je bent op je bestemming.", vl), dest:tr(S.to != null ? nodeLabel(S.to) : ""), lang:LANG, tap:S.watchTap, pre:WATCH.pre, strong:WATCH.strong, bg:WATCH.bg});
 }
 
 // Apple Watch: weer en lifttijden, je groep en de noodgegevens. De Watch rekent niets zelf; hij toont wat hier wordt samengesteld.
@@ -1818,12 +1834,57 @@ function watchTick(){
 }
 setInterval(watchTick, 20000);
 
+// De iPhone-app rekent met het scherm uit zelf verder en stopt ook zelf bij aankomst; hier de rest afmaken.
+async function nativeArrived(r){
+  if(!S.follow || !liveSig) return false;
+  if(!r){ r = await navNative("pending"); if(r?.action) runAction(r.action); }
+  if(!r?.arrived || r.arrived !== liveSig) return false;
+  arrived(); return true;
+}
+addEventListener("pparrived", () => nativeArrived());
+
+// "Navigeer naar piste 12 met Skipilot": Siri kent alleen namen die de app vooraf doorgeeft. Per skigebied gaat daarom de lijst
+// met pistes (nummer en naam apart, want je zegt het een of het ander), liften en hutten naar Shortcuts.swift.
+// De eerste 150 namen herkent Siri meteen in de zin; de rest als Siri vraagt waar je heen wilt.
+let siriSig = "";
+function siriPlaces(A){
+  const run = new Map(), lift = new Map(), hut = new Map();
+  const add = (m, k, v, n, len) => { const id = [A.id, k, v].join("|"), o = m.get(id); if(o) o.len += len; else m.set(id, {id, k, n, len}); };
+  for(const e of A.edges){
+    if(e.t === "r"){ if(e.ref) add(run, "r", e.ref, `${tr("Piste")} ${e.ref}`, e.len); if(e.name && e.name !== e.ref) add(run, "n", e.name, e.name, e.len); }
+    else if(e.t === "l" && (e.name || e.ref)) add(lift, "l", e.name || e.ref, e.name || `${tr("Lift")} ${e.ref}`, e.len);
+  }
+  for(const h of A.huts || []) if(h.name && isFood(h)) add(hut, "h", h.name, h.name, 1);
+  const [r, l, h] = [run, lift, hut].map(m => [...m.values()].sort((a, b) => b.len - a.len));
+  return [...r.splice(0, 80), ...l.splice(0, 50), ...h.splice(0, 20), ...r, ...l, ...h].map(({id, k, n}) => ({id, k:k === "n" ? "r" : k, n}));
+}
+function siriPush(){
+  const A = S.area; if(window.PP_STORE !== "ios" || !A?.edges) return;
+  const items = siriPlaces(A), sig = [A.id, LANG, items.length].join("|");
+  if(sig === siriSig) return; siriSig = sig;
+  navNative("places", {lang:LANG, area:tr(A.row[1]), items});
+}
+// doel uit de opdracht: het begin van de piste, het instapstation van de lift, of de hut. Komt een naam vaker voor (in grote
+// gebieden is er meer dan één piste 1), dan de dichtstbijzijnde die je kunt bereiken.
+function siriTarget(kind, v, from){
+  const A = S.area, c = new Map();
+  if(kind === "h"){ for(const h of A.huts || []) if(h.name === v) c.set(h.node, h.name); }
+  else for(const e of A.edges){
+    if(kind === "l" ? e.t !== "l" || (e.name || e.ref) !== v : e.t !== "r" || (kind === "r" ? e.ref : e.name) !== v) continue;
+    const ch = chainFrom(e.i); if(!c.has(ch.start)) c.set(ch.start, ch.label);
+  }
+  if(!c.size) return null;
+  const reach = reachFrom(from), best = [...c].sort((a, b) => (reach[a[0]] ?? Infinity) - (reach[b[0]] ?? Infinity) || 0)[0];
+  return {node:best[0], label:best[1]};
+}
+
 // Siri-opdrachten (Shortcuts.swift): de app wordt geopend en vraagt hier welke opdracht er klaarstaat
-let actionBusy = false;
+let actionBusy = false, booted = false;   // tijdens het opstarten is er nog geen gebied: dan blijft de opdracht klaarstaan
 async function pollAction(){
-  if(actionBusy) return;
-  const a = (await navNative("pending"))?.action;
-  if(a) runAction(a);
+  if(actionBusy || !booted) return;
+  const r = await navNative("pending");
+  await nativeArrived(r);
+  if(r?.action) runAction(r.action);
 }
 async function runAction(a){
   if(a === "stop"){ if(S.follow) toggleFollow(); return; }
@@ -1832,11 +1893,22 @@ async function runAction(a){
   if(!S.area){ toast("Open eerst een skigebied."); return; }
   actionBusy = true;
   try{
+    const go = a.startsWith("go|") ? a.split("|").slice(1) : null;   // go|gebied|soort|naam
+    if(go && go[0] !== S.area.id && isDownloaded(go[0])) await openArea(go[0]);
     if(!startWatch()) return;
     for(let i = 0; i < 40 && !S.pos; i++) await new Promise(r => setTimeout(r, 500));   // hooguit 20 s op de GPS wachten
     if(!S.pos){ toast("Locatie niet gevonden. Probeer het buiten opnieuw.", 3500); return; }
     S.fromMe = true;
-    if(a === "valley") toValley(false);
+    if(go){
+      const from = nearestNode(S.pos.lat, S.pos.lon).n, d = go[0] === S.area.id ? siriTarget(go[1], go.slice(2).join("|"), from) : null;
+      if(!d){ toast("Deze bestemming staat niet in dit skigebied.", 3500); return; }
+      if(d.node === from){ if(S.follow) toggleFollow(); toast("Je bent er al."); speak("Je bent er al."); return; }
+      S.from = from; S.to = d.node; S.via = null; S.target = null; S.wps = []; S.lunch = null; S.planBy = null; S.pick = "from";
+      update(); fitRoute();
+      if(!S.path?.length){ if(S.follow) toggleFollow(); speak("Hier is geen route naartoe gevonden."); toast("Hier is geen route naartoe gevonden.", 3500); return; }
+      toast(`Naar ${d.label}.`, 3000);
+    }
+    else if(a === "valley") toValley(false);
     else if(a === "home") goHome();
     else if(a === "hut"){
       const from = nearestNode(S.pos.lat, S.pos.lon).n, reach = reachFrom(from);
@@ -3900,7 +3972,7 @@ function setHuts(A, list){
   const extra = [];
   for(const hh of A.huts){ if(!hh.name || hh.kind === "o") continue; const lab = `${HUT_KIND[hh.kind]?.[0] || "Restaurant"}: ${hh.name}`; if(!A.names.has(lab)){ A.names.set(lab, hh.node); extra.push(lab); } }
   if(extra.length) $("places").insertAdjacentHTML("beforeend", extra.map(x => `<option value="${esc(tr(x))}"></option>`).join(""));
-  if(S.area === A) drawHuts();
+  if(S.area === A){ drawHuts(); siriPush(); }
 }
 
 // ================= offline =================
@@ -4835,7 +4907,7 @@ function arrived(){
   document.body.appendChild(el);
   const close = () => { el.classList.add("out"); setTimeout(() => el.remove(), 300); };
   // de navigatie is klaar: scherm en gps niet aan laten staan
-  if(S.follow) setTimeout(() => { if(S.follow) toggleFollow(); }, 1200);
+  if(S.follow){ const sig = S.sig; setTimeout(() => { if(S.follow && S.sig === sig) toggleFollow("arrived"); }, 1200); }   // koos je intussen een nieuwe route, dan loopt die door
   el.querySelector("button").onclick = () => { close(); askReview(); }; setTimeout(close, 6000);
 }
 // nieuwe prestatie behaald: munt die binnendraait
@@ -6181,6 +6253,6 @@ setTimeout(prefetch3d, 3000);
     askJoin(code);
   } else if(G.code){ G.adoptAfter = Date.now(); gConnect(); drawMembers(); if(G.sharePos && S.watch == null) startWatch(); }
   try{ history.replaceState(null, "", "#" + S.area.id); }catch(e){}
-  diaryLive(); drawTrack(); apply3d(); pollAction();
+  diaryLive(); drawTrack(); apply3d(); booted = true; pollAction();
   if(D.rec){ startWatch(); keepAwake(); toast("Het skidagboek neemt weer op."); }
 })();

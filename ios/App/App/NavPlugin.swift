@@ -22,6 +22,7 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pending", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "places", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tracking", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "review", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "day", returnType: CAPPluginReturnPromise),
@@ -34,6 +35,7 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
     ]
     static let actionKey = "pp-siri-action"
     static let actionNote = Notification.Name("ppSiriAction")
+    static let placesKey = "pp-siri-places"
 
     struct Step {
         let line: [CLLocationCoordinate2D]
@@ -41,6 +43,7 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
         let min: Double, len: Double
         let badge: String?, color: String?
         let say: String, pre: String   // wat de stem zegt aan het begin van de stap en vlak voor de afslag
+        let kind: String               // "r" = piste, "l" = lift, "w" = lopen
     }
     private var steps: [Step] = []
     private var idx = 0
@@ -80,16 +83,18 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
                         icon: s["icon"] as? String ?? "arrow.up",
                         min: (s["min"] as? NSNumber)?.doubleValue ?? 0, len: (s["len"] as? NSNumber)?.doubleValue ?? 0,
                         badge: s["badge"] as? String, color: s["color"] as? String,
-                        say: s["say"] as? String ?? "", pre: s["pre"] as? String ?? "")
+                        say: s["say"] as? String ?? "", pre: s["pre"] as? String ?? "", kind: s["t"] as? String ?? "")
         }
         guard !list.isEmpty else { return call.reject("Geen stappen") }
         let d = call.getString("dest") ?? "", l = call.getString("lang") ?? "nl", t = call.getBool("tap") ?? true
         let pr = call.getBool("pre") ?? true, strong = call.getBool("strong") ?? false
         let bg = call.getBool("bg") ?? true
+        let sg = call.getString("sig") ?? ""
         let v = call.getObject("voice"), ann = call.getDouble("announce") ?? 120, arr = call.getString("arrive") ?? ""
         DispatchQueue.main.async {
             if let v = v { self.readVoice(on: v["on"] as? Bool, lang: v["lang"] as? String, name: v["name"] as? String) }
             self.announceAt = ann; self.arriveText = arr; self.spokenStep = -1; self.spokenPre = -1
+            self.sig = sg; self.doneSig = ""; self.run += 1; self.clearStill()
             self.steps = list; self.idx = 0; self.lastKey = nil; self.alerted = -1; self.preAlerted = -1; self.offRoute = false
             self.dest = d; self.lang = l; self.tap = t; self.pre = pr
             WatchLink.shared.send(["hapt": ["on": t, "pre": pr, "strong": strong, "bg": bg]])
@@ -102,17 +107,64 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
 
     @objc func stop(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            self.steps = []
-            if let m = self.manager {
-                m.stopUpdatingLocation()
-                if self.backgroundAllowed { m.allowsBackgroundLocationUpdates = false }
-            }
+            self.steps = []; self.run += 1; self.clearStill()
+            self.stopLocation()
             #if canImport(ActivityKit)
             if #available(iOS 16.2, *) { self.endLive() }
             #endif
             WatchLink.shared.send(["nav": [String: Any]()])
             call.resolve()
         }
+    }
+
+    // ---------- aankomst ----------
+    // De webapp slaapt als de telefoon op slot is. Daarom stopt de navigatie hier zelf zodra je er bent; de webapp hoort het
+    // via "pparrived", of vraagt het na het ontgrendelen op met pending ("arrived").
+    // Je bent er binnen 40 meter van het eind, of als je op de laatste 80 meter 20 seconden stilstaat (zelfde regels als atEnd in app.js).
+    private var sig = "", doneSig = ""
+    private var run = 0             // telt mee bij starten en stoppen: opruimen hoort bij de navigatie van toen
+    private var still: CLLocation?
+    private var stillWork: DispatchWorkItem?
+    private var dayOn = false       // er loopt een skidagopname: dan de GPS laten lopen
+
+    private func clearStill() { stillWork?.cancel(); stillWork = nil; still = nil }
+    private func watchStill(_ loc: CLLocation) {
+        if let s = still, loc.distance(from: s) <= 15 { return }
+        clearStill(); still = loc
+        let w = DispatchWorkItem { [weak self] in
+            guard let self = self, !self.steps.isEmpty else { return }
+            self.push(loc, force: true, standing: true)
+        }
+        stillWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: w)
+    }
+    private func finish() {
+        doneSig = sig; steps = []; clearStill()
+        bridge?.triggerWindowJSEvent(eventName: "pparrived")
+        // even wachten: de stem moet uitpraten, en op het horloge en het toegangsscherm staat eerst "Je bent er"
+        let r = run
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            guard let self = self, self.run == r else { return }
+            if !self.dayOn { self.stopLocation() }
+            #if canImport(ActivityKit)
+            if #available(iOS 16.2, *) { self.endLive(after: 120) }
+            #endif
+            WatchLink.shared.send(["nav": [String: Any]()])
+        }
+    }
+    private func stopLocation() {
+        guard let m = manager else { return }
+        m.stopUpdatingLocation()
+        if backgroundAllowed { m.allowsBackgroundLocationUpdates = false }
+    }
+
+    // De namen die Siri mag herkennen (siriPlaces in app.js): {lang, area, items: [{id, k, n}]}
+    @objc func places(_ call: CAPPluginCall) {
+        guard let items = call.options["items"] as? [[String: Any]],
+              let data = try? JSONSerialization.data(withJSONObject: ["lang": call.getString("lang") ?? "nl", "area": call.getString("area") ?? "", "items": items]) else { return call.reject("Geen namen") }
+        UserDefaults.standard.set(data, forKey: Self.placesKey)
+        if #available(iOS 16.0, *) { SkipilotShortcuts.updateAppShortcutParameters() }
+        call.resolve(["count": items.count])
     }
 
     // ---------- gesproken aanwijzingen ----------
@@ -193,11 +245,12 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
         call.resolve(["paired": WatchLink.shared.available])
     }
 
-    // opdracht van Siri of van de Apple Watch die nog uitgevoerd moet worden ("valley", "hut", "home", "stop", "rec", "recstop"), of ""
+    // opdracht van Siri of van de Apple Watch die nog uitgevoerd moet worden ("valley", "hut", "home", "stop", "rec", "recstop", "go|gebied|soort|naam"), of "";
+    // arrived: de route (sig) waarvan de aankomst hier al gemeld is
     @objc func pending(_ call: CAPPluginCall) {
         let d = UserDefaults.standard, a = d.string(forKey: Self.actionKey) ?? ""
         d.removeObject(forKey: Self.actionKey)
-        call.resolve(["action": a])
+        DispatchQueue.main.async { call.resolve(["action": a, "arrived": self.doneSig]) }
     }
 
     // ---------- App Tracking Transparency ----------
@@ -234,6 +287,8 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
     // Vanuit de webapp: Capacitor.nativePromise("Nav", "day", {action: "update" | "stop", km, hm, vmax, runs, since, area, lang})
     private var dayActivity: Any? = nil
     @objc func day(_ call: CAPPluginCall) {
+        let on = call.getString("action") != "stop"
+        DispatchQueue.main.async { self.dayOn = on }
         if call.getString("action") == "stop" { WatchLink.shared.send(["day": [String: Any]()]) }
         else { WatchLink.shared.send(["day": ["km": call.getDouble("km") ?? 0, "hm": call.getInt("hm") ?? 0, "vmax": call.getInt("vmax") ?? 0,
                                               "runs": call.getInt("runs") ?? 0, "since": (call.getDouble("since") ?? 0) / 1000,
@@ -359,7 +414,7 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
         return "straight"
     }
 
-    private func push(_ loc: CLLocation?, force: Bool = false) {
+    private func push(_ loc: CLLocation?, force: Bool = false, standing: Bool = false) {
         guard !steps.isEmpty else { return }
         var dist = steps[idx].len, frac = 1.0, off = false, found = false
         if let loc = loc {
@@ -370,19 +425,21 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
         }
         // gesproken aanwijzingen: aan het begin van een stap, vlak voor de afslag en bij aankomst (zelfde momenten als in app.js)
         let lastStep = idx == steps.count - 1
-        if spokenStep != idx {
+        let near = found && lastStep && dist < 80 && frac <= 0.5 && steps[idx].kind != "l"
+        let arrived = found && lastStep && (dist < 40 || (standing && near))
+        if near && !arrived, let loc = loc { watchStill(loc) } else { clearStill() }
+        if arrived {
+            if voiceOn { sayText(arriveText) }
+        } else if spokenStep != idx {
             spokenStep = idx
             if voiceOn { sayText(steps[idx].say) }
         } else if found && !lastStep && dist < announceAt && spokenPre != idx {
             spokenPre = idx
             if voiceOn { sayText(steps[idx].pre.replacingOccurrences(of: "99990", with: String(Int((dist / 10).rounded()) * 10))) }
-        } else if found && lastStep && dist < 30 && spokenPre != idx {
-            spokenPre = idx
-            if voiceOn { sayText(arriveText) }
         }
         let key = [idx, Int(dist / 10)], now = Date()
         // niet vaker dan nodig: bij een nieuwe stap of 10 m verschil, hooguit elke 2 seconden
-        if !force {
+        if !force && !arrived {
             if now.timeIntervalSince(lastPush) < 2 { return }
             if key == lastKey && now.timeIntervalSince(lastPush) < 20 { return }
         }
@@ -391,7 +448,6 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
         let leftMin = s.min * frac + steps[(idx + 1)...].reduce(0) { $0 + $1.min }
         // Twee momenten per afslag. Vooraankondiging: ruim ervoor, verder weg naarmate je harder gaat (minstens 8 seconden vooruit).
         // Bij de afslag zelf (of bij aankomst): het volledige signaal. Op de iPhone hoort daar een melding bij.
-        let arrived = last && dist < 30
         let speed = max(0, loc?.speed ?? 0)
         let nowDist = max(45.0, speed * 4), preDist = max(150.0, speed * 9)
         let alert = tap && alerted != idx && (arrived || (!last && dist <= nowDist))
@@ -421,6 +477,7 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
                        alert: alert ? (arrived ? s.next : "\(Int((dist / 10).rounded() * 10)) m", s.next) : nil)
         }
         #endif
+        if arrived { finish() }
     }
 
     // ---------- Live Activity ----------
@@ -446,10 +503,10 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
         }
     }
     @available(iOS 16.2, *)
-    private func endLive() {
+    private func endLive(after sec: Double = 0) {
         guard let a = activity as? Activity<NavAttributes> else { return }
         activity = nil
-        Task { await a.end(nil, dismissalPolicy: .immediate) }
+        Task { await a.end(nil, dismissalPolicy: sec > 0 ? .after(Date().addingTimeInterval(sec)) : .immediate) }
     }
     #endif
 }

@@ -81,6 +81,8 @@ Loop dit door op een echte iPhone, en waar het kan op een Android-telefoon.
   - Doen: een widget op het beginscherm en op het toegangsscherm zetten.
   - Verwacht: het gebied en het weer kloppen. Tikken opent het juiste scherm.
 - [ ] **Siri**
+  - Doen: "Navigeer naar piste 12 met Skipilot" (een nummer of naam uit het skigebied dat open is), en "Navigeer met Skipilot".
+  - Verwacht: de app opent en de navigatie start; bij de tweede vraagt Siri eerst waar je heen wilt.
   - Doen: "Start skidag in Skipilot" en "Hoeveel kilometer heb ik vandaag geskied".
 - [ ] **Apple Watch**
   - Doen: de app op de Watch openen tijdens een skidag.

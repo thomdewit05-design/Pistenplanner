@@ -11,6 +11,115 @@ enum SiriAction {
     }
 }
 
+// Een piste, lift of hut bij naam. De webapp geeft de namen van het open skigebied door (NavPlugin.places, siriPlaces in app.js).
+@available(iOS 16.0, *)
+struct PlaceEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Piste, lift of hut"
+    static let defaultQuery = PlaceQuery()
+    let id: String      // gebied|soort|naam
+    let name: String
+    let kind: String    // r = piste, l = lift, h = hut
+    let area: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)", subtitle: "\(area)") }
+}
+
+@available(iOS 16.0, *)
+struct PlaceQuery: EntityStringQuery {
+    struct Saved: Decodable {
+        struct Item: Decodable { let id: String; let k: String; let n: String }
+        let lang: String; let area: String; let items: [Item]
+    }
+    static func saved() -> Saved? {
+        guard let d = UserDefaults.standard.data(forKey: NavPlugin.placesKey) else { return nil }
+        return try? JSONDecoder().decode(Saved.self, from: d)
+    }
+    static func all() -> [PlaceEntity] {
+        guard let s = saved() else { return [] }
+        return s.items.map { PlaceEntity(id: $0.id, name: $0.n, kind: $0.k, area: s.area) }
+    }
+
+    func entities(for identifiers: [String]) async throws -> [PlaceEntity] {
+        let want = Set(identifiers)
+        return Self.all().filter { want.contains($0.id) }
+    }
+    // Siri mag per app hooguit 1000 zinnen kennen (zinnen maal namen); bij 5 zinnen blijft 150 namen daar ruim onder
+    func suggestedEntities() async throws -> [PlaceEntity] { Array(Self.all().prefix(150)) }
+
+    // Zo vergeeflijk mogelijk: zonder accenten, spaties en woorden als "piste", en met een kleine verspreking
+    func entities(matching string: String) async throws -> [PlaceEntity] {
+        let said = Self.words(string), core = said.filter { !Self.filler.contains($0) }
+        let q = (core.isEmpty ? said : core).joined()
+        guard !q.isEmpty else { return [] }
+        let wantRun = !said.filter { Self.runWords.contains($0) }.isEmpty, wantLift = !said.filter { Self.liftWords.contains($0) }.isEmpty
+        let isNumber = q.first?.isNumber ?? false
+        var hits: [(PlaceEntity, Double)] = []
+        for p in Self.all() {
+            let w = Self.words(p.name), c = w.filter { !Self.filler.contains($0) }
+            let t = (c.isEmpty ? w : c).joined()
+            var score = 0.0
+            if t == q { score = 1 }
+            else if isNumber { continue }   // een nummer moet precies kloppen: 1 is niet 12
+            else if q.count >= 3 && t.contains(q) { score = 0.7 + 0.2 * Double(q.count) / Double(t.count) }
+            else if q.count >= 4 {
+                let r = 1 - Double(Self.distance(q, t)) / Double(max(q.count, t.count))
+                if r >= 0.7 { score = r * 0.85 }
+            }
+            if score == 0 { continue }
+            if (wantRun && p.kind == "r") || (wantLift && p.kind == "l") { score += 0.1 }
+            hits.append((p, score))
+        }
+        hits.sort { $0.1 > $1.1 }
+        // één duidelijke treffer: niet nog een keer laten kiezen
+        if let first = hits.first, first.1 >= 1, hits.count < 2 || hits[1].1 < first.1 { return [first.0] }
+        return hits.prefix(8).map { $0.0 }
+    }
+
+    static let runWords: Set<String> = ["piste", "pistes", "run", "slope", "abfahrt", "pista", "afdaling"]
+    static let liftWords: Set<String> = ["lift", "skilift", "stoeltjeslift", "gondel"]
+    static let filler: Set<String> = runWords.union(liftWords).union(["de", "het", "naar", "nummer", "the", "to", "number", "die", "der", "zur", "zum", "la", "le", "numero", "hut", "restaurant"])
+    static func words(_ s: String) -> [String] {
+        s.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en"))
+            .lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+    }
+    static func distance(_ a: String, _ b: String) -> Int {
+        let x = Array(a), y = Array(b)
+        if x.isEmpty || y.isEmpty { return max(x.count, y.count) }
+        var row = Array(0...y.count)
+        for i in 1...x.count {
+            var prev = row[0]; row[0] = i
+            for j in 1...y.count {
+                let old = row[j]
+                row[j] = min(row[j] + 1, row[j - 1] + 1, prev + (x[i - 1] == y[j - 1] ? 0 : 1))
+                prev = old
+            }
+        }
+        return row[y.count]
+    }
+}
+
+@available(iOS 16.0, *)
+struct GoToIntent: AppIntent {
+    static let title: LocalizedStringResource = "Navigeer naar piste, lift of hut"
+    static let description = IntentDescription("Start de navigatie naar een piste, lift of hut in je skigebied.")
+    static let openAppWhenRun: Bool = true
+    @Parameter(title: "Bestemming") var place: PlaceEntity?
+    @MainActor func perform() async throws -> some IntentResult {
+        guard let p = place else { throw $place.needsValueError(IntentDialog(stringLiteral: Self.ask())) }
+        SiriAction.run("go|" + p.id)
+        return .result()
+    }
+    private static func ask() -> String {
+        switch PlaceQuery.saved()?.lang ?? "en" {
+        case "nl": return "Naar welke piste, lift of hut?"
+        case "de": return "Zu welcher Piste, welchem Lift oder welcher Hütte?"
+        case "fr": return "Vers quelle piste, remontée ou quel refuge ?"
+        case "it": return "Verso quale pista, impianto o rifugio?"
+        case "es": return "¿A qué pista, remonte o refugio?"
+        default: return "Which run, lift or hut?"
+        }
+    }
+}
+
 @available(iOS 16.0, *)
 struct ValleyIntent: AppIntent {
     static let title: LocalizedStringResource = "Naar het dal"
@@ -83,6 +192,11 @@ struct KmTodayIntent: AppIntent {
 @available(iOS 16.0, *)
 struct SkipilotShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: GoToIntent(), phrases: [
+            "Navigeer naar \(\.$place) met \(.applicationName)", "Ga naar \(\.$place) met \(.applicationName)", "\(.applicationName) naar \(\.$place)",
+            "Take me to \(\.$place) with \(.applicationName)", "Bring mich zu \(\.$place) mit \(.applicationName)",
+            "Navigeer met \(.applicationName)", "Navigate with \(.applicationName)", "Navigiere mit \(.applicationName)"
+        ])
         AppShortcut(intent: ValleyIntent(), phrases: [
             "Navigeer naar het dal met \(.applicationName)", "\(.applicationName) naar het dal",
             "Take me to the valley with \(.applicationName)", "Bring mich ins Tal mit \(.applicationName)"

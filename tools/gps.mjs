@@ -1,7 +1,7 @@
 // Controle van wat er op de berg mis kan gaan met de locatie (draait zonder internet en zonder echte gps).
 // - Even geen ontvangst (gondel, tunnel) stopt de opname en de navigatie niet.
 // - Een geweigerde toestemming stopt wel, en zet het scherm terug uit de navigatie-indeling.
-// - Aankomen stopt de navigatie.
+// - Aankomen stopt de navigatie: bij het eind, vlakbij en stilstaand, naast je bestemming, en ook de tweede keer op dezelfde route.
 // - Vlak bij een gebied dat nog niet gedownload is, opent het downloadscherm één keer en niet bij elke positie opnieuw.
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -50,6 +50,21 @@ if(r2.follow || r2.watch || r2.cls || !r2.tab) problems.push(`na een geweigerde 
 const r3 = await p.evaluate(async () => { toggleFollow(); const st = S.steps[0].line[0]; await __fix(st[0], st[1]); await new Promise(r => setTimeout(r, 200));
   S.arrivedSig = null; arrived(); await new Promise(r => setTimeout(r, 1800)); return {follow:S.follow, cls:document.body.classList.contains("following")}; });
 if(r3.follow || r3.cls) problems.push(`aankomen stopt de navigatie niet: ${JSON.stringify(r3)}`);
+
+// 3b. echte posities tot het eind van de route: stopt vanzelf, ook als je dezelfde route nog eens doet
+for(const keer of [1, 2]){
+  const r = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms));
+    S.fromMe = false; S.navIdx = 0; toggleFollow(); const st = S.steps[0].line[0]; await __fix(st[0], st[1]); await w(100); const start = S.follow;
+    for(let i = 0; i < S.steps.length; i++){ S.navIdx = i; const L = S.steps[i].line, q = L[Math.floor(L.length / 2)]; await __fix(q[0], q[1]); }
+    const mid = S.follow, e = S.steps.at(-1).line.at(-1); await __fix(e[0], e[1]); await w(1800); return {start, mid, end:S.follow, card:!!document.querySelector(".arrive")}; });
+  if(!r.start || !r.mid || r.end || !r.card) problems.push(`navigatie stopt niet bij aankomst (keer ${keer}): ${JSON.stringify(r)}`);
+}
+// 3c. vlak voor het eind stilstaan telt als aankomst, onderweg stilstaan niet
+const r3c = await p.evaluate(async () => { const line = [[47, 10], [47.01, 10]], keep = {steps:S.steps, pos:S.pos}, out = {};
+  S.steps = [{t:"r", len:1100, line}]; S.pos = {lat:47.0095, lon:10}; const near = {i:0, rem:60}, far = {i:0, rem:300}; S.still = null;
+  out.eerst = atEnd(near, .05); S.still.t -= 25000; out.stil = atEnd(near, .05); S.still = null; atEnd(far, .3); out.onderweg = !!S.still;
+  S.steps[0].t = "l"; out.lift = atEnd(near, .05) || !!S.still; S.steps = keep.steps; S.pos = keep.pos; S.still = null; return out; });
+if(r3c.eerst || !r3c.stil || r3c.onderweg || r3c.lift) problems.push(`stilstaan bij de bestemming klopt niet: ${JSON.stringify(r3c)}`);
 
 // 4. vlak bij een gebied dat niet gedownload is: het downloadscherm opent één keer
 const r4 = await p.evaluate(async () => { startWatch(); const other = S.index.find(r => /SkiWelt/.test(r[1])); let made = 0;

@@ -179,4 +179,4 @@ Sinds deze versie toont Skipilot tijdens het navigeren de volgende afslag op het
 
 Apple vraagt bij de beoordeling waarom een app locatie op de achtergrond gebruikt. De uitleg staat in de notities voor de beoordelaar in `review-notes.txt` (één set, in het Engels); plak die bij **App Review Information → Notes**.
 
-Siri en de app Opdrachten kennen vanzelf: "Navigeer naar het dal met Skipilot", "Navigeer naar de dichtstbijzijnde hut met Skipilot", "Navigeer naar mijn verblijf met Skipilot" en "Stop navigatie in Skipilot" (ook in het Engels en Duits).
+Siri en de app Opdrachten kennen vanzelf: "Navigeer naar piste 12 met Skipilot" (pistes, liften en hutten van het skigebied dat open is), "Navigeer naar het dal met Skipilot", "Navigeer naar de dichtstbijzijnde hut met Skipilot", "Navigeer naar mijn verblijf met Skipilot" en "Stop navigatie in Skipilot" (ook in het Engels en Duits).
