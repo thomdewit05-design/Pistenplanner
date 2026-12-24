@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Zet de donkere 3D-film in elkaar: afwerking, overgangen, teksten en geluid.
 
-  ~/bl/v/bin/python tools/promo-night-mix.py <map met EXR> <map met tekst-PNG's> <uit.mp4> [muziek.wav]     Omgeving: FILM=night, lastlift of whiteout, SIZE=1080, STEP=1 (3 = proef: elk derde beeld staat dan 3 keer)
+  ~/bl/v/bin/python tools/promo-night-mix.py <map met EXR> <map met tekst-PNG's> <uit.mp4> [muziek.wav]     Omgeving: FILM=night, lastlift, whiteout of unfold, SIZE=1080, STEP=1 (3 = proef: elk derde beeld staat dan 3 keer)
 """
-import os, subprocess, sys
+import json, os, subprocess, sys
 import cv2, numpy as np
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from promo_night_grade import grade, load
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from promo_night_grade import daylight, grade, load, rays
 ex, tx, out = sys.argv[1:4]; mus = sys.argv[4] if len(sys.argv) > 4 else None; FPS = 30; W = int(os.environ.get("SIZE", 1080)); H = W * 16 // 9; STEP = int(os.environ.get("STEP", 1)); cv2.setNumThreads(1)
-FILM = os.environ.get("FILM", "night"); SH = dict(night=[("p0", 72), ("m1", 114), ("m2", 90), ("p1", 288), ("m3", 132)], lastlift=[("r0", 66), ("l1", 93), ("l2", 75), ("r1", 282), ("c1", 72), ("c2", 156)], whiteout=[("w1", 582), ("w2", 162)])[FILM]; F = [(g, i, n) for g, n in SH for i in range(n)]
+FILM = os.environ.get("FILM", "night"); SH = dict(night=[("p0", 72), ("m1", 114), ("m2", 90), ("p1", 288), ("m3", 132)], lastlift=[("r0", 66), ("l1", 93), ("l2", 75), ("r1", 282), ("c1", 72), ("c2", 156)], whiteout=[("w1", 582), ("w2", 162)], unfold=[("u0", 90), ("u1", 225), ("u2", 240), ("u3", 165)])[FILM]; F = [(g, i, n) for g, n in SH for i in range(n)]
 if FILM == "whiteout": from promo_fog import fog
 def zoomblur(x, k):                                         # naar voren schieten: uitgesmeerd vanuit het midden
     h, w = x.shape[:2]; o = 0; n = 14
@@ -31,7 +31,16 @@ def one(k):
     if g == "w2" and i < 16: u = (1 - i / 16) ** 2; x = zoomblur(x, .25 * u) + np.array([.9, .55, .40]) * u
     if g == "c1" and e < 7: x = x * (e / 7) ** 1.5                                                                    # lampen uit, even donker
     if g == "c2": x = x * min(1, (i + 1) / 26) ** 1.4
-    y = grade(x, k, (W, H)).astype(np.float32); t = cv2.imread(f"{tx}/{k:04d}.png", cv2.IMREAD_UNCHANGED)
+    if FILM == "unfold":
+        if g == "u0" and e < 6: x = zoomblur(x, .45 * (1 - e / 6) ** 2)
+        if g == "u1" and i < 7: x = zoomblur(x, .35 * (1 - i / 7) ** 2)
+        if g == "u1" and e < 9: u = (1 - e / 9) ** 2; x = zoomblur(x, .9 * u) * (1 + 1.2 * u) + np.array([.9, .52, .12]) * u ** 2
+        if g == "u2" and i < 8: u = (1 - i / 8) ** 2; x = zoomblur(x, .55 * u) + np.array([.9, .52, .12]) * u ** 2
+        if g == "u2" and e < 9: u = (1 - e / 9) ** 2; x = zoomblur(x, .5 * u) * (1 + 1.4 * u) + np.array([1.2, .85, .5]) * u ** 2
+        if g == "u3" and i < 14: u = (1 - i / 14) ** 2; x = zoomblur(x, .3 * u) + np.array([1.2, .85, .5]) * u
+        y = daylight(x.astype(np.float32), k, (W, H), json.load(open(f"{ex}/{g}-{i // STEP * STEP:04d}.json"))["sun"]).astype(np.float32)
+    else: y = grade(x, k, (W, H)).astype(np.float32)
+    t = cv2.imread(f"{tx}/{k:04d}.png", cv2.IMREAD_UNCHANGED)
     if t is not None:
         if t.shape[1] != W: t = cv2.resize(t, (W, H), interpolation=cv2.INTER_AREA)
         a = t[:, :, 3:].astype(np.float32) / 255; y = y * (1 - a) + t[:, :, 2::-1] * a
