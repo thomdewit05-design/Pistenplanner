@@ -431,3 +431,43 @@ Bestand: `skipilot-promo-sun-…mp4`
 Skiing in the shade all day? ☀️ Skipilot knows where the sun is, every hour, and plans your day around it.
 #skiing #skitrip #sunnyskiing #les3vallees #skitok #wintersport #alps #skitips #skipilot
 ```
+
+## YouTube Shorts (algemene promo)
+
+### Titel 1
+
+```
+Never get lost on the mountain again 🎿 #skiing #shorts
+```
+
+### Titel 2
+
+```
+This free app plans your whole ski day in one tap ⛷️ #skiing #shorts
+```
+
+### Titel 3
+
+```
+Your Apple Watch can tap you the way down the mountain 🏔️ #shorts
+```
+
+### Beschrijving
+
+```
+Skipilot is your navigation on the slopes 🎿
+
+✅ Plan your whole ski day in one tap
+✅ Turn-by-turn navigation on piste
+✅ Apple Watch taps your wrist: left or right
+✅ See the mountain in 3D before you go
+✅ Find your friends on the map
+✅ Weather, snow and lift closing times
+✅ Works offline, no signal needed
+
+Free on the App Store 👉 [plak hier je App Store-link]
+
+Which resort are you skiing this winter? Tell me in the comments 👇
+
+#skiing #ski #skitrip #wintersport #snowboarding #alps #skiapp #applewatch #skipilot #shorts
+```
