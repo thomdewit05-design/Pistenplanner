@@ -1,4 +1,4 @@
-# App Store Connect invullen: Skipilot 1.2.0
+# App Store Connect invullen: Skipilot 1.2.1
 
 Dit bestand is gemaakt door `tools/store-texts.mjs`. Pas het niet met de hand aan: verander de bron (`store/ios/teksten/`, `store/ios/review-notes.txt`) en draai het script opnieuw.
 
@@ -21,7 +21,7 @@ Aan het eind lever je een korte lijst: wat is ingevuld, wat is overgeslagen en w
 |---|---|
 | App | Skipilot |
 | Bundle ID | `nl.skipilot.app` |
-| Versie | `1.2.0` |
+| Versie | `1.2.1` |
 | Primaire taal (Primary Language) | Dutch |
 | Categorie (Primary Category) | Navigation |
 | Tweede categorie (Secondary Category) | Sports |
@@ -85,7 +85,7 @@ Toelichting, niet invullen:
 | Phone | **vult Thom in** |
 | Attachment | geen |
 
-**Notes** (3312 van 4000 tekens), in zijn geheel plakken:
+**Notes** (3569 van 4000 tekens), in zijn geheel plakken:
 
 ```text
 Skipilot is a ski map and turn-by-turn navigation app for ski areas. No login or account is required. It runs on iPhone and iPad (full screen, portrait and landscape).
@@ -97,7 +97,7 @@ How to test
 4. The language can be changed in the menu under Taal / Language. Available: Dutch, English, German, French, Italian, Spanish, Portuguese, Russian, Chinese and Japanese.
 
 Location
-Location is used to show the user on the map, for navigation and for the ski diary. Background location is used only while the user has started navigation, so the Live Activity (Lock Screen, Dynamic Island, Apple Watch) can show the next turn while the phone is locked with gloves on. It stops as soon as navigation ends.
+Location is used to show the user on the map, for navigation and for the ski diary. Background location is used only in two cases, both started by the user: (1) navigation, so the Live Activity (Lock Screen, Dynamic Island, Apple Watch) and the voice can give the next turn while the phone is locked; it stops on arrival or when the user stops it. (2) recording a ski day ("Start ski day" in the ski diary), so distance, descent and runs are tracked with the phone locked in a pocket; it stops when the user stops the recording, or by itself after three hours in the same place.
 
 Groups
 Group position sharing is optional. Only when the user creates or joins a group and enables position sharing is the position sent to group members, end-to-end encrypted (AES-GCM, key derived from the group code), via ntfy.sh.
@@ -1230,7 +1230,7 @@ Apple vraagt ook schermafbeeldingen van de Watch-app. Zet deze vijf, in deze vol
 
 | Veld | Waarde |
 |---|---|
-| Build | De nieuwste build van versie 1.2.0 uit TestFlight |
+| Build | De nieuwste build van versie 1.2.1 uit TestFlight |
 | Export Compliance | Niets te kiezen: de app meldt zelf dat hij alleen standaardversleuteling gebruikt (`ITSAppUsesNonExemptEncryption = false`). Komt de vraag toch: "None of the algorithms mentioned above" |
 | Advertising Identifier (IDFA) | **Yes**, voor het tonen van advertenties ("Serve advertisements within the app") |
 | Version Release | Handmatig vrijgeven ("Manually release this version") |
