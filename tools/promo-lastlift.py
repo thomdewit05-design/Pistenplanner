@@ -23,9 +23,9 @@ def sky(d, stars=1.1):
     return go
 
 # ---------------------------------------------------------------- de race
-def track():
+def track(far=False):
     s = SS; ph = .50 * np.sin(s * tau / 82 + 2.6) + .20 * np.sin(s * tau / 37 + 1.); ph *= sig((s - 8) / 5) * (1 - bell(s, 170, 26, 4)) * (1 - .55 * bell(s, 246, 32, 4)) * (1 - sig((s - 330) / 7))
-    sl = .27 + .07 * np.sin(s / 19.) - .20 * bell(s, 170, 17, 4) + .16 * bell(s, 200, 9) + .22 * bell(s, 22, 10) - .26 * sig((s - 346) / 6) - .36 * sig((s - 384) / 5); return np.stack([np.cumsum(np.cos(ph)) * ds, np.cumsum(np.sin(ph)) * ds, -np.cumsum(sl) * ds], 1), ph
+    sl = .27 + .07 * np.sin(s / 19.) - .20 * bell(s, 170, 17, 4) + .16 * bell(s, 200, 9) + .22 * bell(s, 22, 10) - (0. if far else 1.) * (.26 * sig((s - 346) / 6) + .36 * sig((s - 384) / 5)); return np.stack([np.cumsum(np.cos(ph)) * ds, np.cumsum(np.sin(ph)) * ds, -np.cumsum(sl) * ds], 1), ph
 def arch(at, hd, s0, s1, R, a0, a1, st=.5, k=28, flat_=1.):  # gewelf dat de route volgt
     s = np.arange(s0, s1 + 1e-6, st); a = np.linspace(a0, a1, k); C = np.array([at(q) for q in s]); h = np.array([hd(q) for q in s]); L = np.cos(a) * R; vs = np.stack([C[:, :1] - np.sin(h)[:, None] * L, C[:, 1:2] + np.cos(h)[:, None] * L, C[:, 2:] + np.sin(a) * R * flat_], -1).reshape(-1, 3); return vs, quads(len(s), k)
 def chair(name, m):
@@ -36,7 +36,7 @@ def skier(i, col):                                          # iemand anders op d
     mesh("benen", *merge([tube(np.array([[.0, q * .10, .92], [.20, q * .14, .52], [.02, q * .15, .10]]), [.11, .085, .075], 10) for q in (1, -1)] + [lathe([(.001, 1.50), (.115, 1.56), (.135, 1.66), (.115, 1.77), (.001, 1.81)], 18)] + [box(1.7, .09, .025, (.1, q * .15, .03)) for q in (1, -1)] + [tube(np.array([[.42, q * .36, 1.12], [-.55, q * .52, .35]]), .011, 5) for q in (1, -1)]), D, e)
     r = lathe([(.236, 1.13), (.238, 1.18)], 18); o = mesh("streep", *r, RF, e); o.matrix_local = Matrix.Translation((-.18, 0, .12)) @ Ry(.28)
     l = bpy.data.lights.new("lampje", "SPOT"); l.energy = 420; l.spot_size = 1.3; l.spot_blend = .9; l.color = lin("#FFF0D8")[:3]; q = obj("lamp", l, None, e); q.matrix_local = Matrix.Translation((.3, 0, 1.7)) @ Ry(-pi / 2 + .28); return e
-def race():
+def race(far=False):                                        # far: vanaf de top gezien: geen helling omhoog achter het station
     G = {}
     def mk(): G["sky"] = sky((1, .10, -.03)); return ("#2B3352", 1 / 210., 1.25)
     def extra(field, at, hd, wd, HZ):
@@ -68,7 +68,7 @@ def race():
         G["sk"] = [(skier(i, c), s0, l) for i, (c, s0, l) in enumerate((("#2F86FF", 50, 2.7), ("#1FC27A", 74, -2.8), ("#F0409A", 84, 2.9), ("#FF8A1F", 268, -2.7)))]
         G["zon"] = sun((-1, -.10, -.13), 2.4, "#FF9A55", 3); GRB = flat("beugel", "#B9C3D4", .35, 0., None, .6); G["bar"] = mesh("beugel", *barmesh(), GRB)
     marks = (("r", RED, 34, 150, 15.), ("w", "#FFC070", 280, 354, 9.))
-    cfg = dict(track=track, sky=mk, extra=extra, hut=False, gold=ST - 3, lift=(132, 1.1), marks=marks, rock=lambda s: bell(s, 246, 33, 8), wd=lambda s: 7.2 - 4.1 * bell(s, 170, 22, 4) - 2.5 * bell(s, 246, 36, 6) + 2.5 * sig((s - 335) / 6) + 5 * bell(s, 5, 24, 4),
+    cfg = dict(track=lambda: track(far), sky=mk, extra=extra, hut=False, gold=ST - 3, lift=(132, 1.1), marks=marks, rock=lambda s: bell(s, 246, 33, 8), wd=lambda s: 7.2 - 4.1 * bell(s, 170, 22, 4) - 2.5 * bell(s, 246, 36, 6) + 2.5 * sig((s - 335) / 6) + 5 * bell(s, 5, 24, 4),
                carve=lambda z, s, l, a: z - 34 * sm_(np.clip((13.5 - np.abs(s - 170) + 1.5 * (fbm(l / 5, s / 5, 77, 3) - .5) * 2) / 5.5, 0, 1)), trees=lambda s, A: ~((s < 50) & (s > -40)) & ~((s > 148) & (s < 192)) & ~((s > 352) & (A < 13)))
     rider, spray, at = close(True, cfg); return rider, spray, at, G
 sm_ = lambda x: x * x * (3 - 2 * x)
@@ -78,7 +78,7 @@ def others(G, t):
     for e, s0, l in G["sk"]: s = s0 + 14 * (t - (0 if s0 < 200 else 5)); w = l + .7 * sin(s * .22); a = .16 * cos(s * .22); c = G["at"](s); h = G["hd"](s); e.matrix_world = Matrix.Translation((c[0] - sin(h) * w, c[1] + cos(h) * w, c[2] + .06)) @ Rz(h + a) @ Rx(-a * 1.2)
 def hide(G): G["bar"].matrix_world = Matrix.Translation((0, 0, -900))
 def r0():
-    rider, spray, at, G = race(); hide(G); [setattr(o, "hide_render", True) for o in bpy.data.objects if o.name.startswith(("poort", "gewelf", "ringen"))]
+    rider, spray, at, G = race(True); hide(G); [setattr(o, "hide_render", True) for o in bpy.data.objects if o.name.startswith(("poort", "gewelf", "ringen"))]
     def go(t): light(G, 0.); others(G, -1); setv("st", 5.); setv("goud", 0.); q = eio(seg(t, 1.5, 2.2)); B, b = rider(4 + .5 * t + 3.2 * ei(seg(t, 1.4, 2.4)), t * .35, 0., pitch=mix(-.02, -.10, q), look=15, crouch=.12 + .5 * q, vel=3, lens=mix(19, 17, q)); spray(B, b, t, 0.)
     return go
 TT = np.linspace(0, 11.8, 2400); VV = np.interp(TT, [0, .6, 2.5, 4.0, 6.0, 8.3, 9.4, 10.3, 10.8, 11.8], [22, 33, 37, 34, 37, 39, 33, 9, 5, 5]); PS = 16 + np.r_[0, np.cumsum(VV[:-1] * np.diff(TT))]; PS = 16 + (PS - 16) * (ST - 2 - 16) / (float(np.interp(10.75, TT, PS)) - 16)
