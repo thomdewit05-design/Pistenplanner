@@ -6,7 +6,7 @@ import Foundation
 @available(iOS 16.0, *)
 enum SiriAction {
     static func run(_ action: String) {
-        UserDefaults.standard.set(action, forKey: NavPlugin.actionKey)
+        NavPlugin.setAction(action)
         NotificationCenter.default.post(name: NavPlugin.actionNote, object: nil)
     }
 }
@@ -33,14 +33,25 @@ struct PlaceQuery: EntityStringQuery {
         guard let d = UserDefaults.standard.data(forKey: NavPlugin.placesKey) else { return nil }
         return try? JSONDecoder().decode(Saved.self, from: d)
     }
+    // Nummers 1 tot en met 60 kent Siri altijd, ook als de app nog nooit open is geweest; * = het skigebied waar je bent.
     static func all() -> [PlaceEntity] {
-        guard let s = saved() else { return [] }
-        return s.items.map { PlaceEntity(id: $0.id, name: $0.n, kind: $0.k, area: s.area) }
+        let s = saved(), run = runName(s?.lang)
+        return (1...60).map { PlaceEntity(id: "*|r|\($0)", name: "\(run) \($0)", kind: "r", area: "Skipilot") }
+            + (s?.items ?? []).map { PlaceEntity(id: $0.id, name: $0.n, kind: $0.k, area: s?.area ?? "") }
     }
+    private static func runName(_ lang: String?) -> String {
+        switch lang ?? String((Locale.preferredLanguages.first ?? "en").prefix(2)) {
+        case "nl", "de", "fr": return "Piste"
+        case "it", "es", "pt": return "Pista"
+        default: return "Run"
+        }
+    }
+    // Wat Siri niet kent, zoekt de app zelf op in het skigebied waar je bent (siriSearch in app.js)
+    private static func free(_ text: String) -> PlaceEntity { PlaceEntity(id: "*|q|" + text, name: text, kind: "q", area: "Skipilot") }
 
     func entities(for identifiers: [String]) async throws -> [PlaceEntity] {
         let want = Set(identifiers)
-        return Self.all().filter { want.contains($0.id) }
+        return Self.all().filter { want.contains($0.id) } + identifiers.filter { $0.hasPrefix("*|q|") }.map { Self.free(String($0.dropFirst(4))) }
     }
     // Siri mag per app hooguit 1000 zinnen kennen (zinnen maal namen); bij 5 zinnen blijft 150 namen daar ruim onder
     func suggestedEntities() async throws -> [PlaceEntity] { Array(Self.all().prefix(150)) }
@@ -68,6 +79,7 @@ struct PlaceQuery: EntityStringQuery {
             if (wantRun && p.kind == "r") || (wantLift && p.kind == "l") { score += 0.1 }
             hits.append((p, score))
         }
+        if hits.isEmpty { return [Self.free(string)] }
         hits.sort { $0.1 > $1.1 }
         // één duidelijke treffer: niet nog een keer laten kiezen
         if let first = hits.first, first.1 >= 1, hits.count < 2 || hits[1].1 < first.1 { return [first.0] }

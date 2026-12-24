@@ -1426,6 +1426,7 @@ function relaxOnlyWalk(path){
   if(path.some(s => s.rev && s.e.t === "l") && !S.down) return 0;
   return Math.round(path.filter(s => s.e.extra).reduce((t, s) => t + s.e.len, 0) / 10) * 10;
 }
+const nearArea = () => S.index.map(r => ({r, d:meters(S.pos.lat, S.pos.lon, r[5], r[4])})).sort((a, b) => a.d - b.d)[0];
 async function onPos(p){
   const first = !S.pos;
   S.pos = {lat:p.coords.latitude, lon:p.coords.longitude, acc:p.coords.accuracy, alt:p.coords.altitude};
@@ -1441,7 +1442,7 @@ async function onPos(p){
   // ben je in een ander skigebied? laad dat dan
   const inArea = S.area && S.area.bounds.pad(0.15).contains(ll);
   if(!inArea && S.index.length){
-    const near = S.index.map(r => ({r, d:meters(S.pos.lat, S.pos.lon, r[5], r[4])})).sort((a,b)=>a.d-b.d)[0];
+    const near = nearArea();
     // Eén keer per gebied: anders opent elke nieuwe positie het gebied (of het downloadscherm) opnieuw, breekt dat een lopende
     // download af, en kun je niet rustig een ander gebied bekijken.
     S.nearSeen ||= new Set();
@@ -1449,7 +1450,7 @@ async function onPos(p){
     if(near && near.d < 15000 && nk !== S.area?.id && !S.nearSeen.has(nk) && !document.querySelector(".dl-gate")){
       S.nearSeen.add(nk);
       const had = isDownloaded(nk);
-      await openArea(near.r[0], {keepView:true});
+      S.openingNear = nk; try{ await openArea(near.r[0], {keepView:true}); } finally { S.openingNear = null; }
       if(had && S.area?.id === nk) toast(`Je bent bij ${near.r[1]}. Kaart geladen.`);
     }
   }
@@ -1846,18 +1847,19 @@ addEventListener("pparrived", () => nativeArrived());
 
 // "Navigeer naar piste 12 met Skipilot": Siri kent alleen namen die de app vooraf doorgeeft. Per skigebied gaat daarom de lijst
 // met pistes (nummer en naam apart, want je zegt het een of het ander), liften en hutten naar Shortcuts.swift.
-// De eerste 150 namen herkent Siri meteen in de zin; de rest als Siri vraagt waar je heen wilt.
+// De nummers 1 tot en met 60 kent Siri altijd al, ook als de app nog nooit open was (Shortcuts.swift); die gaan hier niet mee.
+// De eerste 90 namen herkent Siri meteen in de zin; de rest als Siri vraagt waar je heen wilt.
 let siriSig = "";
 function siriPlaces(A){
   const run = new Map(), lift = new Map(), hut = new Map();
   const add = (m, k, v, n, len) => { const id = [A.id, k, v].join("|"), o = m.get(id); if(o) o.len += len; else m.set(id, {id, k, n, len}); };
   for(const e of A.edges){
-    if(e.t === "r"){ if(e.ref) add(run, "r", e.ref, `${tr("Piste")} ${e.ref}`, e.len); if(e.name && e.name !== e.ref) add(run, "n", e.name, e.name, e.len); }
+    if(e.t === "r"){ if(e.ref && !/^([1-9]|[1-5]\d|60)$/.test(e.ref)) add(run, "r", e.ref, `${tr("Piste")} ${e.ref}`, e.len); if(e.name && e.name !== e.ref) add(run, "n", e.name, e.name, e.len); }
     else if(e.t === "l" && (e.name || e.ref)) add(lift, "l", e.name || e.ref, e.name || `${tr("Lift")} ${e.ref}`, e.len);
   }
   for(const h of A.huts || []) if(h.name && isFood(h)) add(hut, "h", h.name, h.name, 1);
   const [r, l, h] = [run, lift, hut].map(m => [...m.values()].sort((a, b) => b.len - a.len));
-  return [...r.splice(0, 80), ...l.splice(0, 50), ...h.splice(0, 20), ...r, ...l, ...h].map(({id, k, n}) => ({id, k:k === "n" ? "r" : k, n}));
+  return [...r.splice(0, 35), ...l.splice(0, 40), ...h.splice(0, 15), ...r, ...l, ...h].map(({id, k, n}) => ({id, k:k === "n" ? "r" : k, n}));
 }
 function siriPush(){
   const A = S.area; if(window.PP_STORE !== "ios" || !A?.edges) return;
@@ -1869,6 +1871,7 @@ function siriPush(){
 // gebieden is er meer dan één piste 1), dan de dichtstbijzijnde die je kunt bereiken.
 function siriTarget(kind, v, from){
   const A = S.area, c = new Map();
+  if(kind === "q"){ const b = siriSearch(v); return b ? siriTarget(b[0], b[1], from) : null; }
   if(kind === "h"){ for(const h of A.huts || []) if(h.name === v) c.set(h.node, h.name); }
   else for(const e of A.edges){
     if(kind === "l" ? e.t !== "l" || (e.name || e.ref) !== v : e.t !== "r" || (kind === "r" ? e.ref : e.name) !== v) continue;
@@ -1879,29 +1882,81 @@ function siriTarget(kind, v, from){
   return {node:best[0], label:best[1]};
 }
 
+// Siri kende de naam niet (nog nooit geopend, of een nieuw skigebied): dan komt hier binnen wat je zei. Zoeken met dezelfde regels
+// als PlaceQuery in Shortcuts.swift: zonder accenten, spaties en woorden als "piste", een kleine verspreking mag, een nummer moet kloppen.
+const SAY_RUN = ["piste", "pistes", "run", "slope", "abfahrt", "pista", "afdaling"], SAY_LIFT = ["lift", "skilift", "stoeltjeslift", "gondel"];
+const SAY_SKIP = new Set([...SAY_RUN, ...SAY_LIFT, "de", "het", "naar", "nummer", "the", "to", "number", "die", "der", "zur", "zum", "la", "le", "numero", "hut", "restaurant"]);
+function editDist(x, y){
+  let row = Array.from({length:y.length + 1}, (_, j) => j);
+  for(let i = 1; i <= x.length; i++){ const nw = [i]; for(let j = 1; j <= y.length; j++) nw[j] = Math.min(row[j] + 1, nw[j-1] + 1, row[j-1] + (x[i-1] === y[j-1] ? 0 : 1)); row = nw; }
+  return row[y.length];
+}
+function siriSearch(said){
+  const A = S.area, words = s => norm(String(s)).split(/[^\p{L}\p{N}]+/u).filter(Boolean), core = w => { const c = w.filter(x => !SAY_SKIP.has(x)); return (c.length ? c : w).join(""); };
+  const w = words(said), q = core(w); if(!q) return null;
+  const run = w.some(x => SAY_RUN.includes(x)), lift = w.some(x => SAY_LIFT.includes(x)), num = /^\d/.test(q), seen = new Set(); let best = null;
+  const test = (k, v) => {
+    if(!v || seen.has(k + "|" + v)) return; seen.add(k + "|" + v);
+    const t = core(words(v)); let sc = 0;
+    if(t === q) sc = 1;
+    else if(num || !t) return;
+    else if(q.length >= 3 && t.includes(q)) sc = .7 + .2 * q.length / t.length;
+    else if(q.length >= 4){ const r = 1 - editDist(q, t) / Math.max(q.length, t.length); if(r >= .7) sc = r * .85; }
+    if(!sc) return;
+    if((run && (k === "r" || k === "n")) || (lift && k === "l")) sc += .1;
+    if(!best || sc > best[2]) best = [k, v, sc];
+  };
+  for(const e of A.edges){ if(e.t === "r"){ test("r", e.ref); test("n", e.name); } else if(e.t === "l") test("l", e.name || e.ref); }
+  for(const h of A.huts || []) test("h", h.name);
+  return best;
+}
+
+// Een opdracht kan komen terwijl de app dicht was, nog nooit open is geweest, of een ander gebied open heeft dan waar je bent.
+// Dan eerst de welkomstschermen, je locatie en het skigebied; na vijf minuten vervalt de opdracht, zodat er niet later ineens iets begint.
+const ACTION_MAX = 5 * 60000;
+const until = async (ok, end) => { while(!ok()){ if(Date.now() > end) return false; await new Promise(r => setTimeout(r, 300)); } return true; };
+async function actionReady(end){
+  const fresh = !S.area, onb = () => !FIRST_RUN || !!localStorage.getItem("pp-onboarded");
+  if(!await until(onb, end)) return false;
+  if(!startWatch()) return false;
+  await until(() => S.pos || S.watch == null, Math.min(end, Date.now() + (fresh ? 60000 : 20000)));   // bij de eerste keer vraagt de telefoon nog om toestemming
+  if(!S.pos){ if(S.watch != null) toast("Locatie niet gevonden. Probeer het buiten opnieuw.", 3500); return false; }
+  const here = () => S.area?.bounds.pad(.15).contains([S.pos.lat, S.pos.lon]);
+  if(!here()){
+    const near = nearArea(), id = near && near.d < 15000 ? areaKey(near.r[0]) : null;
+    if(id && id !== S.area?.id){
+      (S.nearSeen ||= new Set()).add(id); closePicker();
+      // openArea wacht op het downloadscherm; koos je daar iets anders, dan vervalt de opdracht
+      if(S.openingNear !== id) await openArea(near.r[0]);
+      else await until(() => S.openingNear !== id, end);
+      if(S.area?.id !== id || Date.now() > end) return false;
+    } else if(!S.area){ toast("Je bent niet in de buurt van een skigebied.", 3500); return false; }
+  }
+  return true;
+}
+
 // Siri-opdrachten (Shortcuts.swift): de app wordt geopend en vraagt hier welke opdracht er klaarstaat
 let actionBusy = false, booted = false;   // tijdens het opstarten is er nog geen gebied: dan blijft de opdracht klaarstaan
 async function pollAction(){
   if(actionBusy || !booted) return;
   const r = await navNative("pending");
   await nativeArrived(r);
-  if(r?.action) runAction(r.action);
+  if(r?.action && !((r.age || 0) * 1000 > ACTION_MAX)) runAction(r.action, r.age);
 }
-async function runAction(a){
+async function runAction(a, age = 0){
   if(a === "stop"){ if(S.follow) toggleFollow(); return; }
   if(a === "rec"){ if(!D.rec){ startRec(); toast(tr("Skidag gestart. Veel plezier!")); } return; }
   if(a === "recstop"){ if(D.rec) stopRec(); return; }
-  if(!S.area){ toast("Open eerst een skigebied."); return; }
   actionBusy = true;
   try{
     const go = a.startsWith("go|") ? a.split("|").slice(1) : null;   // go|gebied|soort|naam
-    if(go && go[0] !== S.area.id && isDownloaded(go[0])) await openArea(go[0]);
-    if(!startWatch()) return;
-    for(let i = 0; i < 40 && !S.pos; i++) await new Promise(r => setTimeout(r, 500));   // hooguit 20 s op de GPS wachten
-    if(!S.pos){ toast("Locatie niet gevonden. Probeer het buiten opnieuw.", 3500); return; }
+    if(!await actionReady(Date.now() + ACTION_MAX - age * 1000)) return;
     S.fromMe = true;
     if(go){
-      const from = nearestNode(S.pos.lat, S.pos.lon).n, d = go[0] === S.area.id ? siriTarget(go[1], go.slice(2).join("|"), from) : null;
+      const from = nearestNode(S.pos.lat, S.pos.lon).n, name = go.slice(2).join("|");
+      if((go[1] === "h" || go[1] === "q") && !S.area.huts) await until(() => S.area.huts, Date.now() + 4000);   // hutten laden na de kaart
+      // * = het gebied waar je bent; een naam uit een ander gebied zoeken we hier ook gewoon op
+      const d = (go[0] === "*" || go[0] === S.area.id ? siriTarget(go[1], name, from) : null) || (go[1] === "r" ? null : siriTarget("q", name, from));
       if(!d){ toast("Deze bestemming staat niet in dit skigebied.", 3500); return; }
       if(d.node === from){ if(S.follow) toggleFollow(); toast("Je bent er al."); speak("Je bent er al."); return; }
       S.from = from; S.to = d.node; S.via = null; S.target = null; S.wps = []; S.lunch = null; S.planBy = null; S.pick = "from";
@@ -1919,7 +1974,7 @@ async function runAction(a){
       update(); fitRoute(); toast(`Naar ${h.name || "de dichtstbijzijnde hut"}.`, 3000);
     }
     if(S.path?.length && !S.follow) toggleFollow();
-  } finally { actionBusy = false; }
+  } finally { actionBusy = false; setTimeout(pollAction, 0); }   // intussen nog een opdracht gegeven?
 }
 document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") pollAction(); });
 addEventListener("ppaction", pollAction);

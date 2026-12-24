@@ -36,7 +36,12 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
         CAPPluginMethod(name: "speak", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "hush", returnType: CAPPluginReturnPromise)
     ]
-    static let actionKey = "pp-siri-action"
+    static let actionKey = "pp-siri-action", actionAtKey = "pp-siri-action-at"
+    /// Een opdracht voor de webapp klaarzetten (Siri of de Apple Watch), met het tijdstip: een oude opdracht mag niet later ineens beginnen.
+    static func setAction(_ a: String) {
+        UserDefaults.standard.set(a, forKey: actionKey)
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: actionAtKey)
+    }
     static let actionNote = Notification.Name("ppSiriAction")
     static let placesKey = "pp-siri-places"
 
@@ -356,8 +361,9 @@ public class NavPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate, 
     // arrived: de route (sig) waarvan de aankomst hier al gemeld is
     @objc func pending(_ call: CAPPluginCall) {
         let d = UserDefaults.standard, a = d.string(forKey: Self.actionKey) ?? ""
+        let age = max(0, Date().timeIntervalSince1970 - d.double(forKey: Self.actionAtKey))
         d.removeObject(forKey: Self.actionKey)
-        DispatchQueue.main.async { call.resolve(["action": a, "arrived": self.doneSig]) }
+        DispatchQueue.main.async { call.resolve(["action": a, "age": a.isEmpty ? 0 : age, "arrived": self.doneSig]) }
     }
 
     // ---------- App Tracking Transparency ----------
@@ -712,7 +718,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
     // Opdracht van de Watch ("stop", "valley", "rec", "recstop"): door dezelfde deur als een Siri-opdracht naar de webapp.
     private func command(_ message: [String: Any]) -> Bool {
         guard let cmd = message["cmd"] as? String, ["stop", "valley", "rec", "recstop", "home", "hut"].contains(cmd) else { return false }
-        UserDefaults.standard.set(cmd, forKey: NavPlugin.actionKey)
+        NavPlugin.setAction(cmd)
         DispatchQueue.main.async { NotificationCenter.default.post(name: NavPlugin.actionNote, object: nil) }
         return true
     }

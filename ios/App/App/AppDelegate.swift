@@ -11,6 +11,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         SnowCheck.register()
         _ = WatchLink.shared
+        // Siri de pistenummers en namen geven bij elke start, ook als er nog geen skigebied open is geweest
+        if #available(iOS 16.0, *) { SkipilotShortcuts.updateAppShortcutParameters() }
         return true
     }
 

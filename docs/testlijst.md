@@ -87,6 +87,8 @@ Loop dit door op een echte iPhone, en waar het kan op een Android-telefoon.
 - [ ] **Siri**
   - Doen: "Navigeer naar piste 12 met Skipilot" (een nummer of naam uit het skigebied dat open is), en "Navigeer met Skipilot".
   - Verwacht: de app opent en de navigatie start; bij de tweede vraagt Siri eerst waar je heen wilt.
+  - Doen: dezelfde twee met de app weggeveegd, en "Navigeer met Skipilot" meteen na het installeren, voordat je de app opent.
+  - Verwacht: de app start op en gaat verder met de opdracht; bij de eerste keer na de welkomstschermen, je locatie en het downloaden.
   - Doen: "Start skidag in Skipilot" en "Hoeveel kilometer heb ik vandaag geskied".
 - [ ] **Apple Watch**
   - Doen: de app op de Watch openen tijdens een skidag.
