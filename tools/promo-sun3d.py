@@ -66,7 +66,7 @@ def g1():
         setv("sp", 1.2 * sm(seg(t, .35, 1.6))); setv("sp_dim", mix(1, .42, sm(seg(t, 5.0, 5.6)))); p = sm(seg(t, 5.0, 6.45)); setv("zr", 0. if t < 5.0 else 1.1 if p >= 1 else max(.01, p))
         e = eio(seg(t, -.35, 1.7)); eye = (P0 + V((.35, -1.5, .42))).lerp(V(ORB(-.30 + .085 * t, 11.9 - .12 * t, 3.75)), e); at_ = (P0 + V((0, .3, .35))).lerp(V((.05, -1.0, 2.45)), e); ln = mix(24, 29.5, e)
         if t > 5.: q_ = V(sg[int(p * .93 * (len(sg) - 1))]); a_ = .12 - (t - 5) * .16; d = V((sin(a_), -cos(a_), .60)).normalized(); w1 = eio(seg(t, 5.0, 6.3)); dv = ei(seg(t, 6.5, 7.5)); eye = eye.lerp(q_ + d * mix(4.6, .55, dv), w1); at_ = at_.lerp(q_ + V((0, .15, .75 * (1 - dv))), w1); ln = mix(ln, 27, w1)
-        cam(eye, at_, ln, .02 * sin(t * .8)); sn(sundir(h))
+        cam(eye, at_, ln, .02 * sin(t * .8)); sn(sundir(h), dim=1 - .52 * math.exp(-((h - 11.9) / 1.75) ** 2))
     return go
 
 # ---------------------------------------------------------------- de afdaling: een bergkam staat voor de zon, tot precies TS
