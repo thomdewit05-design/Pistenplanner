@@ -16,7 +16,7 @@ const hour = t => { const u = seg(t - 3, .9, 4.95); return lerp(8, 14.5, eio(u) 
 boot(24, t => {
   L.forEach(([a, b], i) => els[i].forEach((e, j) => show(e, eo(seg(t, a + j * (i < 0 ? 0 : .08), a + j * (i < 0 ? 0 : .08) + .28)), seg(t, b - .18, b))));
   const h = hour(t), m = Math.floor(h * 60 / 5 + 1e-6) * 5, p = (h - 8) / 6.75; $("ck").textContent = String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); $("bar").style.setProperty("--p", p * 100 + "%"); $("knob").style.left = p * 100 + "%"; show($("day"), eo(seg(t, 3.55, 3.95)), seg(t, 7.92, 8.12));
-  $("dim").style.opacity = eo(seg(t, 19.3, 19.6)) * (1 - seg(t, 21.2, 21.5));
+  $("dim").style.opacity = Math.max(eo(seg(t, 8.5, 9.0)) * (1 - seg(t, 9.75, 9.98)), eo(seg(t, 19.3, 19.6)) * (1 - seg(t, 21.2, 21.5)));
   $("shade").style.opacity = eo(seg(t, 21.4, 22.1)); show($("ic"), eo(seg(t, 21.65, 22.05)), 0); show($("nm"), eo(seg(t, 21.75, 22.2)), 0); show($("cta"), eo(seg(t, 22.05, 22.5)), 0);
 });
 </script></body></html>
