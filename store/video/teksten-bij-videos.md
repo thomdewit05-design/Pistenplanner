@@ -4,6 +4,21 @@ Klaar om te plakken. Instagram staat maximaal 5 hashtags toe: gebruik daar de ee
 
 ## De 3D-films (nieuwste eerst)
 
+### Chase the sun (de zon achterna)
+Bestand: `skipilot-promo-sun3d-…mp4`
+
+```
+Freezing in the shade? 🥶☀️
+
+There's a sunnier side of the mountain.
+
+Slide through the day on the map and see which runs get sun and which are in the shade. Skipilot is free on the App Store.
+
+Sun or shade: which side are you on? 👇
+
+#skiing #skitrip #skitok #skiseason #alps
+```
+
 ### Where is everyone? (vrienden terugvinden) (nieuw)
 Bestand: `skipilot-promo-friends-…mp4`
 
