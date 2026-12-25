@@ -4,13 +4,13 @@
 *{margin:0;box-sizing:border-box} html,body{background:transparent} #stage{position:absolute;width:1080px;height:1920px;overflow:hidden;font-family:"Inter Display",Inter,sans-serif;transform-origin:0 0}
 .l{position:absolute;left:0;width:1080px;text-align:center;font-weight:800;letter-spacing:-.015em;line-height:1.12;white-space:pre}
 .c{display:inline-block;position:relative;-webkit-text-stroke:.17em #FBF4E6;paint-order:stroke fill;filter:drop-shadow(0 3px 1px rgba(20,14,8,.38)) drop-shadow(0 12px 12px rgba(20,14,8,.38))}
-#end{position:absolute;left:0;top:176px;width:1080px;text-align:center} #ic{width:190px;height:190px;border-radius:43px;border:11px solid #FBF4E6;display:block;margin:0 auto;filter:drop-shadow(0 4px 2px rgba(10,8,20,.4)) drop-shadow(0 14px 14px rgba(10,8,20,.4))}
+#end{position:absolute;left:0;top:150px;width:1080px;text-align:center} #ic{width:190px;height:190px;border-radius:43px;border:11px solid #FBF4E6;display:block;margin:0 auto;filter:drop-shadow(0 4px 2px rgba(10,8,20,.4)) drop-shadow(0 14px 14px rgba(10,8,20,.4))}
 </style></head><body><div id="stage"><div id="lines"></div><div id="end"><img id="ic" src="../icon-512.png"></div></div>
 <script src="kit.js"></script><script>
 const R = "#D43B2F", N = "#1D3350", B = "#2467BE", G = "#26694A", O = "#D98A06";
 // [begin, eind, tekst, kleur per woord, grootte, boven]
 const L = [[.08, 2.1, "One tap...", [R], 190, 250], [2.35, 6.6, "...and your\nski day\nbuilds itself.", [N, N, R, R, B, B], 128, 150], [7.0, 9.3, "Your whole day,\nplanned.", [N, N, N, O], 128, 190], [9.55, 11.1, "From your hotel.", [N, N, R], 118, 210], [11.3, 12.9, "At your level.", [N, N, B], 132, 210], [13.0, 14.5, "Add a lunch stop.", [N, N, G, G], 112, 210], [15.0, 17.1, "And back again.", [N, R, R], 124, 210],
-  [18.15, 20.5, "Skipilot", [N], 176, 392], [18.6, 20.5, "Your day, planned.", [R], 74, 628], [18.85, 20.5, "Free on the App Store", [N], 54, 734]];
+  [18.15, 20.5, "Skipilot", [N], 176, 352], [18.6, 20.5, "Your day, planned.", [R], 74, 574], [18.85, 20.5, "Free on the App Store", [N], 54, 668]];
 const rnd = s => { const x = Math.sin(s * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 const els = L.map(([a, b, s, c, z, y], i) => { const d = document.createElement("div"); d.className = "l"; d.style.cssText = `top:${y}px;font-size:${z}px`; let w = 0; d.innerHTML = s.split("\n").map(r => r.split(" ").map(q => { const k = c[Math.min(w++, c.length - 1)]; return `<span style="display:inline-block">` + [...q].map(e => `<span class="c" style="color:${k}">${e}</span>`).join("") + `</span>`; }).join(" ")).join("\n"); $("lines").append(d); return [...d.querySelectorAll(".c")]; });
 boot(22, t0 => {
