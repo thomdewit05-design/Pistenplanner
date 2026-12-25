@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Skipilot: One perfect day (papieren letters)</title>
+<!-- Alleen de tekstlaag, doorzichtig: hoort bij tools/promo-paper.py. Opnemen: PAGE=promo-paper node tools/promo-video.mjs en --alpha <map> -->
+<style>
+*{margin:0;box-sizing:border-box} html,body{background:transparent} #stage{position:absolute;width:1080px;height:1920px;overflow:hidden;font-family:"Inter Display",Inter,sans-serif;transform-origin:0 0}
+.l{position:absolute;left:0;width:1080px;text-align:center;font-weight:800;letter-spacing:-.015em;line-height:1.12;white-space:pre}
+.c{display:inline-block;position:relative;-webkit-text-stroke:.17em #FBF4E6;paint-order:stroke fill;filter:drop-shadow(0 3px 1px rgba(20,14,8,.38)) drop-shadow(0 12px 12px rgba(20,14,8,.38))}
+#end{position:absolute;left:0;top:176px;width:1080px;text-align:center} #ic{width:190px;height:190px;border-radius:43px;border:11px solid #FBF4E6;display:block;margin:0 auto;filter:drop-shadow(0 4px 2px rgba(10,8,20,.4)) drop-shadow(0 14px 14px rgba(10,8,20,.4))}
+</style></head><body><div id="stage"><div id="lines"></div><div id="end"><img id="ic" src="../icon-512.png"></div></div>
+<script src="kit.js"></script><script>
+const R = "#D43B2F", N = "#1D3350", B = "#2467BE", G = "#26694A", O = "#D98A06";
+// [begin, eind, tekst, kleur per woord, grootte, boven]
+const L = [[.08, 2.1, "One tap...", [R], 190, 250], [2.35, 6.6, "...and your\nski day\nbuilds itself.", [N, N, R, R, B, B], 128, 150], [7.0, 9.3, "Your whole day,\nplanned.", [N, N, N, O], 128, 190], [9.55, 11.1, "From your hotel.", [N, N, R], 118, 210], [11.3, 12.9, "At your level.", [N, N, B], 132, 210], [13.0, 14.5, "Add a lunch stop.", [N, N, G, G], 112, 210], [15.0, 17.1, "And back again.", [N, R, R], 124, 210],
+  [18.15, 20.5, "Skipilot", [N], 176, 392], [18.6, 20.5, "Your day, planned.", [R], 74, 628], [18.85, 20.5, "Free on the App Store", [N], 54, 734]];
+const rnd = s => { const x = Math.sin(s * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+const els = L.map(([a, b, s, c, z, y], i) => { const d = document.createElement("div"); d.className = "l"; d.style.cssText = `top:${y}px;font-size:${z}px`; let w = 0; d.innerHTML = s.split("\n").map(r => r.split(" ").map(q => { const k = c[Math.min(w++, c.length - 1)]; return `<span style="display:inline-block">` + [...q].map(e => `<span class="c" style="color:${k}">${e}</span>`).join("") + `</span>`; }).join(" ")).join("\n"); $("lines").append(d); return [...d.querySelectorAll(".c")]; });
+boot(22, t0 => {
+  const f = Math.floor(t0 * 12 + 1e-6), t = f / 12;                        // stop-motion: 12 standen per seconde, net als het beeld
+  L.forEach(([a, b, s, c, z], i) => { const n = els[i].length, st = Math.min(.045, .55 / n); els[i].forEach((e, j) => {
+    const k = seg(t, a + j * st - .02, a + j * st + .17), o = seg(t, b - .17 + j * .004, b), h = Math.floor(f / 3) * 7 + j * 3.1 + i * 57, sm = z < 90 ? .45 : 1;       // elke kwart seconde ligt een letter net iets anders
+    const y = -(1 - k) * 90 + (rnd(j + i * 9) - .5) * 14 * sm + (rnd(h) - .5) * 3 - o * 60, r = ((rnd(j * 3 + i) - .5) * 9 + (rnd(h + 5) - .5) * 1.8) * sm + (1 - k) * 24 * (j % 2 ? 1 : -1);
+    e.style.opacity = k > .3 && o < .8 ? 1 : 0; e.style.transform = `translateY(${y.toFixed(1)}px) rotate(${r.toFixed(2)}deg) scale(${(lerp(1.35, 1, k)).toFixed(3)})`; }); });
+  const k = seg(t, 17.98, 18.17), o = t >= 20.42; $("ic").style.opacity = k > .3 && !o ? 1 : 0; $("ic").style.transform = `rotate(${(-3 + (rnd(Math.floor(f / 3)) - .5) * 1.5 + (1 - k) * 14).toFixed(2)}deg) scale(${lerp(1.4, 1, k)})`;
+});
+</script></body></html>
