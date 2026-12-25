@@ -4,7 +4,7 @@ Klaar om te plakken. Instagram staat maximaal 5 hashtags toe: gebruik daar de ee
 
 ## De 3D-films (nieuwste eerst)
 
-### Where is everyone? (vrienden terugvinden, wordt nog afgemaakt) (nieuw)
+### Where is everyone? (vrienden terugvinden) (nieuw)
 Bestand: `skipilot-promo-friends-…mp4`
 
 ```
