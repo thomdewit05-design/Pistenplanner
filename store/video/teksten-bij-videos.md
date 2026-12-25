@@ -4,19 +4,17 @@ Klaar om te plakken. Instagram staat maximaal 5 hashtags toe: gebruik daar de ee
 
 ## De 3D-films (nieuwste eerst)
 
-### One perfect day (het papieren skigebied)
-Bestand: `skipilot-promo-paper-…mp4`
+### First day (realistische POV)
+Bestand: `skipilot-promo-real-en-final.mp4`
 
 ```
-One tap, and your ski day builds itself 📌🏔️
+POV: your first day in a new ski resort 🎿
 
-A day route from your hotel, at your level, and back again. Add a lunch stop if you like.
+Left or right? Skipilot plans a route at your level and talks you through it, turn by turn. Free on the App Store.
 
-Skipilot is free on the App Store.
+Who always picks the wrong run? 👇
 
-Who would you build this day with? 👇
-
-#skiing #skitrip #stopmotion #papercraft #alps
+#skiing #pov #skitrip #alps #skipilot
 ```
 
 ### Chase the sun (de zon achterna)

@@ -3,7 +3,7 @@
 
   uv pip install --python ~/bl/v/bin/python rasterio pyproj;  ~/bl/v/bin/python tools/promo-real-data.py
 
-Hoogte: openbare terreintegels (Terrarium, s3.amazonaws.com/elevation-tiles-prod; bronnen o.a. SRTM en swisstopo).
+Hoogte: Copernicus DEM GLO-30 (cop.npz, gebruikt in de film); verder openbare terreintegels (Terrarium, s3.amazonaws.com/elevation-tiles-prod; bronnen o.a. SRTM en swisstopo).
 Kleur: Sentinel-2 L2A van 13 februari 2023 (bevat bewerkte Copernicus Sentinel-gegevens 2023). Zon toen: azimut 161 graden, hoogte 29 graden.
 Raster: UTM 32N, x oost, y noord; rij 0 is het noorden.
 """
@@ -25,7 +25,16 @@ def rgb(x0, y0, x1, y1):
     def g(b):
         with rasterio.open("/vsicurl/" + SC + b + ".tif") as d: return d.read(1, window=from_bounds(x0, y0, x1, y1, d.transform)).astype(np.float32)
     with ThreadPoolExecutor(3) as q: return np.stack(list(q.map(g, ("B04", "B03", "B02"))), -1)
+def cop(x0, y0, x1, y1, st=20):                            # Copernicus DEM GLO-30: beter dan de tegels, met scherpe graten
+    from rasterio.warp import Resampling, reproject
+    from rasterio.transform import from_origin
+    out = np.zeros(((y1 - y0) // st, (x1 - x0) // st), np.float32)
+    for n in ("N45_00_E007", "N46_00_E007", "N45_00_E008", "N46_00_E008"):
+        with rasterio.open(f"/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_{n}_00_DEM/Copernicus_DSM_COG_10_{n}_00_DEM.tif") as d: t = np.zeros_like(out); reproject(rasterio.band(d, 1), t, dst_transform=from_origin(x0, y1, st, st), dst_crs=32632, resampling=Resampling.cubic); out = np.where(t > 0, t, out)
+    np.savez_compressed(OUT + "/cop.npz", h=out, box=(x0, y0, x1, y1)); print("cop", out.shape, out.min(), out.max())
 if __name__ == "__main__":
+    cop(376000, 5068000, 424000, 5120000)
+    if "cop" in sys.argv: sys.exit()
     cx, cy = F.transform(7.70, 45.985); x0, x1, y0, y1 = [round(v / 10) * 10 for v in (cx - 19000, cx + 15000, cy - 15000, cy + 13000)]
     h = dem(x0, y0, x1, y1, 20, 13); c = rgb(x0, y0, x1, y1); np.savez_compressed(OUT + "/ver.npz", h=h, c=c, box=(x0, y0, x1, y1)); print(h.shape, h.min(), h.max(), c.shape, np.percentile(c, (1, 50, 99, 99.9)))
     gx, gy = F.transform(7.765, 45.985); b = [round(v / 10) * 10 for v in (gx - 3600, gy - 3000, gx + 3000, gy + 3000)]; n = dem(*b, 5, 15); np.savez_compressed(OUT + "/dicht.npz", h=n, c=rgb(*b), box=b); print(n.shape, n.min(), n.max(), "Matterhorn", F.transform(7.6586, 45.9766), "Gornergrat", F.transform(7.7845, 45.9833))
