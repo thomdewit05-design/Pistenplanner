@@ -84,7 +84,7 @@ def one(k):
         y = grade(cv2.remap(x, *LENS, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), k, (W, H), 1.10, .28, .20, 1.03).astype(np.float32); y = y + (y - cv2.GaussianBlur(y, (0, 0), 1.1 * W / 1080)) * .35
         if g == "e1" and i >= 215: y = lens(y, .10 + .62 * min(1, (i - 214) / 4) + .28 * max(0, i - 218) / 9)
         if rw: y = band(y, k, min(1, (j0 + 1) / 3))
-        if FILM == "follow" and (g == "f2" and i < 9 or g == "f1" and e < 3): u = (1 - i / 9) ** 1.6 if g == "f2" else (3 - e) / 3 * .7; y = y + (np.array([255, 214, 140]) - y) * u * .92          # gouden flits naar deel twee
+        if FILM == "follow" and (g == "f2" and i < 9 or g == "f1" and e < 3): u = (1 - i / 9) ** 1.6 if g == "f2" else (3 - e) / 3 * .7; y = y + (np.array([255, 214, 140]) - y) * u * .8          # gouden flits naar deel twee
         if g == "e2" and i < 7: u = 1 - i / 7; y = band(y, k, u) + 95 * u * u
     elif FILM == "paper": y = grade(x, i, (W, H), 1.32, .42, .22, 1.08).astype(np.float32)
     else: y = grade(x, k, (W, H)).astype(np.float32)

@@ -80,7 +80,7 @@ naar = lambda e, p: math.atan2(p[1] - e.y, p[0] - e.x)
 KANT = 113.                                                 # hier zakt de piste ineens weg: wie eroverheen gaat, is uit beeld
 def f1():
     zon(92, 25); R.LINKS = (-.26, 0.); R.bult = lambda s: -.24 * 5 * np.logaddexp(0, (np.asarray(s, float) - KANT) / 5); lw = lambda s: 1.3 * sin(s / 12.5 + .2) * seg(s, 20, 34) * (1 - seg(s, 60, 78))
-    ik, P3, pl, zz, at, hd, ht, (TB, pb, SB), S1, _ = basis([0, 2.6, 3.6, 5.5, 5.7], [10.6, 12., 10.5, .0, 0], 27., lw, lambda t: 18. + 8. * sm(seg(t, 2.5, 3.3)) * (1 - sm(seg(t, 5.0, 5.9))))
+    ik, P3, pl, zz, at, hd, ht, (TB, pb, SB), S1, _ = basis([0, 2.6, 3.6, 5.5, 5.7], [10.6, 12., 10.5, .0, 0], 27., lw, lambda t: 18. + 13. * sm(seg(t, 2.4, 3.2)) * (1 - sm(seg(t, 5.0, 5.9))) + 7. * sm(seg(t, 7.1, 8.1)))
     rood = mens(RD, "#20242B", "#F2F4F6", los=(-1,)); geel, groen, paars = mens(GL, "#2F3A48", "#16181C"), mens(GR, "#1C1F25", "#E8EBEF"), mens(PA, "#D9D5CC", "#22262C")
     def vm(s0, a, b, t1=1.5, t2=2.8): return lambda t: s0 + a * t + (b - a) * ((t2 - t1) * cl((t - t1) / (t2 - t1)) ** 2 / 2 + max(0, t - t2))      # eerst mee, dan gas geven
     sr, sg_, sn, sp_ = vm(33.4, 11.2, 17.5), vm(37.5, 11.2, 17.), vm(35.2, 11.2, 13.5), vm(35.8, 11.2, 14.5)
@@ -117,13 +117,12 @@ def f2():
     r = np.random.default_rng(12); m = 800; a, d = r.uniform(0, tau, m), np.abs(r.normal(.25, .55, m)); px, py = ze[0] + d * np.cos(a), ze[1] + d * np.sin(a); v, f = crumbs(np.stack([px, py, field(px, py)[0]], 1), .012 + .06 * r.random(m) ** 3, r); sn = flat("hoop", "#F2F6FB", .8); kl = mesh("kluit", v, f, sn)
     q = np.linspace(0, 1, 26); w = np.arange(72) * tau / 72; Q, A = np.meshgrid(q, w, indexing="ij"); RR = Q * 1.15; hh = .30 * np.exp(-((RR - .48) / .26) ** 2) * (1 + .7 * (fbm(np.cos(A) * 2 + 4, np.sin(A) * 2 + RR * 3, 5, 4) - .5)) + .05 * (fbm(RR * 9 + np.cos(A) * 5, np.sin(A) * 5, 7, 3) - .5) * (Q < .97) - .05 * Q ** 6
     X, Y = ze[0] + RR * np.cos(A), ze[1] + RR * np.sin(A); i = np.arange(25)[:, None] * 72; j = np.arange(72)[None]; j2 = (j + 1) % 72; hoop = mesh("hoop", np.stack([X, Y, field(X.ravel(), Y.ravel())[0].reshape(X.shape) + hh], -1).reshape(-1, 3), np.stack([i + j, i + 72 + j, i + 72 + j2, i + j2], -1).reshape(-1, 4), sn)
-    sk2 = [mesh("skilos", *box(1.72, .085, .02), flat("v-ski2", "#C23A2A", .4)) for _ in "ab"]; rn, sp = spatten(1500, 21, .008, .05); Z = zuil("#FFB31A", True)
+    sk2 = [mesh("skilos", *box(1.72, .085, .02), flat("v-ski2", "#C23A2A", .4)) for _ in "ab"]; rn, sp = spatten(1900, 21, .006, .036); Z = zuil("#FFB31A", True)
     # de gouden route: van jou naar de vlag
     sl_ = np.arange(s0 - 4, D0 + 6.2, .25); C = np.array([pl(k, lw(k)) for k in sl_]); hx = np.array([ht(k) for k in sl_]); rows = []
     for k in np.linspace(-.10, .10, 7): X, Y = C[:, 0] - np.sin(hx) * k, C[:, 1] + np.cos(hx) * k; rows.append(np.stack([X, Y, field(X, Y)[0] + .035], 1))
     n = NT("route"); u, v_ = n.at("u"), n.at("v"); g = n.n("Value"); g.name = "groei"; g2 = n.n("Value"); g2.name = "skier"; al = n.ma("MULTIPLY", n.n("MapRange", {0: n.ma("ABSOLUTE", v_), 1: .30, 2: 1., 3: .92, 4: 0.}).outputs[0], n.n("MapRange", {0: n.ma("SUBTRACT", g.outputs[0], u), 1: 0., 2: 5.}).outputs[0]); al = n.ma("MULTIPLY", al, n.n("MapRange", {0: n.ma("SUBTRACT", u, g2.outputs[0]), 1: 1.9, 2: 5., 3: 0., 4: .93}).outputs[0])
     n.done(n.n("MixShader", {0: al, 1: n.n("BsdfTransparent").outputs[0], 2: n.n("Emission", {0: lin("#FF8E08"), 1: 1.12}).outputs[0]}).outputs[0]); mesh("route", np.stack(rows, 1).reshape(-1, 3), quads(len(sl_), 7), n.m, u=np.repeat(sl_, 7), v=np.tile(np.linspace(-1, 1, 7), len(sl_))); donker(); nd = n.m.name
-    WG = T_(0, 0, -900)
     def blik(t, eye, h):
         a = naar(eye, plek(6.8, .15)); yw = mix(mix(h, a, .75), a, seg(t, 3.6, 4.8)); yw += .16 * seg(t, 5.0, 5.35) * (1 - seg(t, 5.5, 6.0)); return yw, mix(.13, .20, seg(t, 3.8, 5.0)) + .05 * bol(t, 5.75, .2) - .04 * seg(t, 6.3, 7.4), .02 * sin(t * 40) * bol(t, 5.70, .12)
     def go(t):
@@ -132,14 +131,15 @@ def f2():
         uit = 1 - seg(t, 2.9, 3.7); Z(fv, eye, .16, 1.12 * eo((t - T0 - .2) / .4) * uit if t > T0 + .2 and uit > 0 else 0, 1.15, .020)
         for p, w, f0 in G_:
             a = math.atan2(eye.y - w[1], eye.x - w[0]); spr = .05 * abs(sin(t * 5 + f0)) * (1 - seg(t, 6.2, 7.)); kijk = 0.; M = T_(w[0], w[1], w[2] + spr) @ Rz(a + kijk) @ Rx(.03 * sin(t * 3 + f0)); amp = mix(.42, .26, seg(t, 6.2, 7.2)); zet(p, M, lambda q, f0=f0: Rx(-q * (.42 + amp * sin(t * mix(9, 6.5, seg(t, 6.2, 7.2)) + f0))))
-        if t < 4.4 or t > TP: zet(rood, WG)
+        DIEP = T_(ze[0], ze[1], ze[2] - 2.6)               # wissel onder de sneeuw: zo blijft er door de bewegingsonscherpte geen spookbeeld hangen
+        if t >= TP: zet(rood, DIEP)
         else:
-            def baan(t_): e = cl((t_ - 4.55) / (TP - 4.55), -.2, 1); e = e * (1.25 - .25 * e); x, y = mix(a0[0], a1[0], e), mix(a0[1], a1[1], e); return x, y, zz(x, y)
+            def baan(t_): e = cl((t_ - 4.55) / (TP - 4.55), -.2, 1); e = e * (1.25 - .25 * e) if e > 0 else 1.25 * e; x, y = mix(a0[0], a1[0], e), mix(a0[1], a1[1], e); return x, y, zz(x, y)
             tu = seg(t, TP - .42, TP); rijd(rood, baan, t, extra=T_(0, 0, .55 * sin(tu * pi) - .25 * tu) @ Rz(.5 * sin(t * 13) * seg(t, 4.7, 5.0)) @ Ry(1.15 * tu * tu) @ Rx(.35 * sin(t * 11) + .7 * tu))
         op = t >= TP; e = math.exp(-max(0, t - TP) * 7) if op else 0; a = math.atan2(eye.y - ze[1], eye.x - ze[0])
-        for o in zit: o.matrix_world = T_(ze[0], ze[1], ze[2] - .60 - .18 * e) @ Rz(a + .12 * sin(max(0, t - TP) * 9) * e) @ Rx(.05 * sin(t * 3.1)) @ Ry(.03 * sin(t * 2) - .25 * e) if op else WG
+        for o in zit: o.matrix_world = T_(ze[0], ze[1], ze[2] - .60 - .18 * e) @ Rz(a + .12 * sin(max(0, t - TP) * 9) * e) @ Rx(.05 * sin(t * 3.1)) @ Ry(.03 * sin(t * 2) - .25 * e) if op else DIEP
         for o in (kl, hoop): o.location = (0, 0, 0 if op else -900)
-        for i, o in enumerate(sk2): c = plek(4.6 + .25 * i, -.62 - .26 * i); o.matrix_world = T_(c[0], c[1], c[2] + .52) @ Rz(hr + .4 - .9 * i) @ Ry(1.25 + .12 * i) @ Rx(.3) if op else WG
+        for i, o in enumerate(sk2): c = plek(4.6 + .25 * i, -.62 - .26 * i); o.matrix_world = T_(c[0], c[1], c[2] + .52) @ Rz(hr + .4 - .9 * i) @ Ry(1.25 + .12 * i) @ Rx(.3) if op else DIEP
         tb = t - TP; L = np.zeros((len(rn), 3)); a_ = rn[:, 0] * tau; vh = .5 + 3.2 * rn[:, 1]; L[:, 0] = ze[0] + (.25 * rn[:, 2] + vh * tb) * np.cos(a_) + 1.2 * tb * cos(hr); L[:, 1] = ze[1] + (.25 * rn[:, 2] + vh * tb) * np.sin(a_) + 1.2 * tb * sin(hr); L[:, 2] = ze[2] + .1 + (1.2 + 4.2 * rn[:, 3]) * tb - 4.9 * tb * tb; L[(L[:, 2] < ze[2] - .3) | (tb < 0)] = (0, 0, -900); sp(L)
         nn = bpy.data.materials[nd].node_tree.nodes; nn["skier"].outputs[0].default_value = s + 14 * seg(t, 4.9, 5.6); nn["groei"].outputs[0].default_value = mix(s0 - 4, D0 + 12, seg(t, .55, 1.7))
     return go
