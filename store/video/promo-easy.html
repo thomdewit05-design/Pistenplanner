@@ -13,7 +13,7 @@ const els = L.map(([a, b, s, c, z, y]) => { const d = document.createElement("di
 const show = (e, k, o, dy = 34) => { e.style.opacity = k * (1 - o); e.style.transform = `translateY(${(1 - k) * dy - o * 16}px) scale(${lerp(.965, 1, k)})`; e.style.filter = k < 1 || o > 0 ? `blur(${((1 - k) * 14 + o * 9).toFixed(2)}px)` : "none"; };
 boot(20, t => {
   L.forEach(([a, b], i) => els[i].forEach((e, j) => show(e, eo(seg(t, a + j * (i < 0 ? 0 : .08), a + j * (i < 0 ? 0 : .08) + .28)), seg(t, b - .18, b))));
-  $("dim").style.opacity = .8 * Math.max(...L.map(([a, b]) => eo(seg(t, a, a + .4)) * (1 - seg(t, b - .2, b + .1))));
+  $("dim").style.opacity = .78 * Math.max(...L.map(([a, b], i) => (i === 1 ? 1.28 : 1) * eo(seg(t, a, a + .4)) * (1 - seg(t, b - .2, b + .1))));
   $("rw").style.opacity = t > 7.66 && t < 8.72 ? (Math.floor((t - 7.66) * 5) % 2 ? .35 : 1) : 0;
   $("shade").style.opacity = eo(seg(t, 16.7, 17.5)); show($("ic"), eo(seg(t, 16.95, 17.35)), 0); show($("nm"), eo(seg(t, 17.05, 17.5)), 0); show($("cta"), eo(seg(t, 17.35, 17.8)), 0);
 });

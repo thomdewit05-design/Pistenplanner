@@ -63,7 +63,7 @@ def e1():
         yw = yv * .6 * (1 - wob) - .16 * exp(-((t - 1.1) / .45) ** 2) - .20 * exp(-((t - 4.0) / .32) ** 2) + .15 * exp(-((t - 4.55) / .25) ** 2) + hdg * .55 + .02 * shake(t, 6.1, 3); rol = -bank * .7 + .02 * shake(t, 5.7, 6) + .20 * wob * sin(t * 6.7) * (1 - val) + 1.45 * val
         camset(Matrix.Translation(eye) @ Rz(yw) @ Ry(neer + .012 * shake(t, 17, 4)) @ Rx(rol), 16.5)
         for i in range(2):
-            q = 1 - 2 * i; zw = wob * (1 - .3 * val); H_ = BK @ T_(.50 + .50 * kij * (1 - .8 * seg(t, 5.2, 5.8)) + .05 * sin(t * 4 + i * pi) * (v > .6) + .22 * zw * sin(t * 9.5 + i * 2.6), q * (.33 + .10 * kij + .30 * zw + .10 * sin(t * 7 + i) * zw), 1.00 + .03 * sin(t * 2.2 + i) + zw * (.20 + .30 * sin(t * 10.3 + i * pi)) - .05 * kij + .1 * val); H_.translation.z = max(H_.translation.z, zz(H_.translation.x, H_.translation.y) + .15); hold(i, H_, BK, q, .5 * zw * (.5 + .5 * sin(t * 8 + i * 2)), hands, arms, cufs, pol)
+            q = 1 - 2 * i; zw = wob * (1 - .3 * val); H_ = BK @ T_(.50 + .50 * kij * (1 - .8 * seg(t, 5.2, 5.8)) + .05 * sin(t * 4 + i * pi) * (v > .6) + .22 * zw * sin(t * 9.5 + i * 2.6), q * (.33 + .10 * kij * (1 - zw) + .13 * zw + .10 * sin(t * 7 + i) * zw), 1.00 + .03 * sin(t * 2.2 + i) + zw * (.16 + .26 * sin(t * 10.3 + i * pi)) - .05 * kij + .1 * val); H_.translation.z = max(H_.translation.z, zz(H_.translation.x, H_.translation.y) + .15); hold(i, H_, BK, q, .5 * zw * (.5 + .5 * sin(t * 8 + i * 2)), hands, arms, cufs, pol)
         h = math.atan2(fy(dx + .3) - fy(dx - .3), .6); zf = glad(dx, fy(dx)) ; ta = max(0, t - TA); zf = max(zf, -.02 + 1.3 * ta - VAL_ * ta * ta) if ta > 0 else zf; sg = math.atan2(glad(dx + .9, fy(dx + .9)) - glad(dx - .9, fy(dx - .9)), 1.8); vf = float(fx(t + .05) - fx(t - .05)) * 10
         for o in fr: o.matrix_world = T_(dx, fy(dx), zf) @ Rz(h) @ Ry(-sg * .85) @ Rx(-cl((fy(dx + 1) - 2 * fy(dx) + fy(dx - 1)) * vf ** 2 / 9.8 * .5, -.5, .5))
         # spatten: weinig bij het remmen, een wolk bij de plof
@@ -83,7 +83,7 @@ def vriend():                                               # staat rechtop, arm
     ruw = lambda G: .035 * (vnoise(G[..., 0] * 13 + G[..., 2] * 9, G[..., 1] * 13 + G[..., 2] * 5, 3) - .5) + .014 * (vnoise(G[..., 0] * 41, G[..., 1] * 41 + G[..., 2] * 37, 5) - .5)
     for nm, pr, c, nz in (("v-broek", legs, "#20242B", None), ("v-jas", jas, "#D0352B", lambda G: .008 * np.sin(G[..., 2] * 42 + 5 * np.sin(G[..., 1] * 9))), ("v-zwart", blk, "#15171B", None), ("v-helm", kop, "#F2F4F6", None), ("v-sneeuw", sn, "#F4F7FB", ruw)): v, f = sdf_mesh(pr, bb, st, .03, nz); o.append(mesh("vriend", v, f, mt(nm, c, .85 if nm == "v-sneeuw" else .7)))
     v, f = lathe([(.001, -.02), (.098, -.02), (.10, .02), (.001, .02)], 24); g = mesh("vriend", v @ np.array([[0, 0, 1.], [0, 1, 0], [1, 0, 0]]) * np.array([1.3, 1.0, .62]) + np.array([.17, 0, 1.755]), f, mt("v-bril", "#2B1B10", .12)); o.append(g); o.append(mesh("vriend", *box(1.72, .085, .02, (.12, .15, .012)), mt("v-ski", "#C23A2A", .4))); return o
-BS, BL_ = 139., 3.5
+BS, BL_ = 132., 3.3
 def extra(xy, zz, hd):
     x, y = xy(BS, BL_); SIGN[:] = [x, y]; o = vriend(); z = zz(x, y); s2 = xy(BS + 1.4, BL_ + 1.0); v, f = box(1.72, .085, .02); mesh("vriend", v @ np.array(Rz(.5).to_3x3() @ Ry(1.32).to_3x3()).T + np.array([s2[0], s2[1], zz(*s2) + .55]), f, flat("v-ski2", "#C23A2A", .4)); r = np.random.default_rng(12); m = 700; a, d = r.uniform(0, tau, m), np.abs(r.normal(0, 1.0, m)); px, py = x + d * np.cos(a), y + d * np.sin(a)
     v, f = crumbs(np.array([(p, q, zz(p, q)) for p, q in zip(px, py)]), .012 + .06 * r.random(m) ** 3, r); mesh("kluit", v, f, flat("kluitm", "#F2F6FB", .8))
@@ -91,7 +91,7 @@ def extra(xy, zz, hd):
         h = math.atan2(eye.y - y, eye.x - x); k = .05 * sin(t * 3.1)
         for q in o: q.matrix_world = T_(x, y, z) @ Rz(h) @ Rx(k * .5) @ Ry(.02 * sin(t * 2))
     return more
-KE = dict(vt=[0, 2, 4, 5.4, 6.6, 8, 11.5], vv=[10.5, 12.8, 13.5, 11.8, 10.2, 13, 11.5], s0=60., look=(5.1, 6.1, 6.5, 7.3), grow=(.35, 2.3), end=(7.4, 9.6), extra=extra, crew=((("#E3B437", "#3A4A5C", "#16181C"), (92, 9.6, -5.6, 2.2, 8.)), (("#3E8C7A", "#1C1F25", "#D9DEE5"), (131, 9.4, -4.6, 2.4, 10.)), (("#5B6FB5", "#D9D5CC", "#22262C"), (176, 9.8, 3.2, 2.4, 9.))))
+KE = dict(vt=[0, 2, 4, 5, 6.2, 7.5, 11.5], vv=[10.5, 12.8, 13, 9.5, 8.5, 12.5, 11.5], s0=60., look=(4.2, 5.2, 6.15, 6.9), grow=(.35, 2.3), end=(7.4, 9.6), extra=extra, crew=((("#E3B437", "#3A4A5C", "#16181C"), (92, 9.6, -5.6, 2.2, 8.)), (("#3E8C7A", "#1C1F25", "#D9DEE5"), (131, 9.4, -4.6, 2.4, 10.)), (("#5B6FB5", "#D9D5CC", "#22262C"), (176, 9.8, 3.2, 2.4, 9.))))
 def e2():
     zon(57, 17); R.bult = lambda s: 0. * np.asarray(s, float); R.lucht = lambda s: 0.; go = R.r0(KE)
     for o in bpy.data.objects:

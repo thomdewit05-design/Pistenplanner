@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); os.environ.setde
 from promo_synth import *
 D = 20.; t = T(D); n = len(t); rng = np.random.default_rng(4); slow = lambda f: np.interp(t, np.arange(int((D + 1) * f)) / f, rng.uniform(.55, 1.25, int((D + 1) * f)))
 hsh = norm(flt(nz(D), "band", [900, 6000])); low = norm(flt(nz(D), "band", [90, 420])); ice_ = norm(flt(nz(D), "band", [2600, 9500])); wd_ = norm(flt(nz(D), "band", [180, 1100]))
-v = np.interp(t, [0, 1.2, 2.4, 2.9, 5.0, 5.4, 6.2, 7.1, 7.3, 7.6, 8.8, 9., 11, 13, 15.2, 17, 20], [5, 4, 1.8, 0, 0, 3, 9, 11, 0, 0, 0, 10.5, 12.8, 13.5, 10.2, 13, 11]); grond = np.interp(t, [0, 5.1, 5.2, 6.12, 6.2, 7.2, 7.25, 8.8, 9.0, 20], [1, 1, 0, 0, 1, 1, 0, 0, 1, 1]); fade = np.clip((20 - t) / 1.2, 0, 1)
+v = np.interp(t, [0, 1.2, 2.4, 2.9, 5.0, 5.4, 6.2, 7.1, 7.3, 7.6, 8.8, 9., 10.8, 12.8, 15, 16.3, 20], [5, 4, 1.8, 0, 0, 3, 9, 11, 0, 0, 0, 10.5, 12.8, 13, 8.5, 12.5, 11]); grond = np.interp(t, [0, 5.1, 5.2, 6.12, 6.2, 7.2, 7.25, 8.8, 9.0, 20], [1, 1, 0, 0, 1, 1, 0, 0, 1, 1]); fade = np.clip((20 - t) / 1.2, 0, 1)
 hoog = np.interp(t, [2.3, 3.2, 5.0, 5.2, 6.1, 7.2, 7.3], [0, .55, .55, 1.1, 1.5, .8, 0])                                                       # wind aan de rand en in de val
 add(wd_ * ((v / 16) ** 2 + .30 * hoog) * slow(1.7) * fade, 0, .22, 0, .1); add(low * (v / 16) * grond * slow(9) * fade, 0, .16, 0, .02); add(hsh * (v / 14) * grond * slow(27) * fade, 0, .10, 0, .05)
 u = np.interp(t, [8.8, 20], [0, 11.2]); s = 60 + 12.2 * u; bank = np.clip(-2.6 / 11.5 ** 2 * np.sin(s / 11.5 + .5) * v * v / 9.8, -.6, .6)
