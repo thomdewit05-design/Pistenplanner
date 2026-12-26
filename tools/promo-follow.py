@@ -84,7 +84,7 @@ def f1():
     rood = mens(RD, "#20242B", "#F2F4F6", los=(-1,)); geel, groen, paars = mens(GL, "#2F3A48", "#16181C"), mens(GR, "#1C1F25", "#E8EBEF"), mens(PA, "#D9D5CC", "#22262C")
     def vm(s0, a, b, t1=1.5, t2=2.8): return lambda t: s0 + a * t + (b - a) * ((t2 - t1) * cl((t - t1) / (t2 - t1)) ** 2 / 2 + max(0, t - t2))      # eerst mee, dan gas geven
     sr, sg_, sn, sp_ = vm(33.4, 11.2, 17.5), vm(37.5, 11.2, 17.), vm(35.2, 11.2, 13.5), vm(35.8, 11.2, 14.5)
-    pr = lambda t: P3(sr(t), .15 + 1.3 * sin(sr(t) / 9.) * seg(t, 1., 2.2)); pg = lambda t: P3(sg_(t), 1.3 + 1.0 * sin(sg_(t) / 7.5 + 2))
+    pr = lambda t: P3(sr(t), .15 + 1.3 * sin(sr(t) / 9.)); pg = lambda t: P3(sg_(t), 1.3 + 1.0 * sin(sg_(t) / 7.5 + 2))
     pn = lambda t: P3(sn(t), 2.7 + .6 * sin(sn(t) / 7.) + .045 * max(0, sn(t) - 68) ** 2 / (1 + max(0, sn(t) - 68) / 22))
     def pp(t):
         s = sp_(t); q = s - 83; a = pl(s, -2.7 + .6 * sin(s / 8.))
@@ -132,7 +132,7 @@ def f2():
         for p, w, f0 in G_:
             a = math.atan2(eye.y - w[1], eye.x - w[0]); spr = .05 * abs(sin(t * 5 + f0)) * (1 - seg(t, 6.2, 7.)); kijk = 0.; M = T_(w[0], w[1], w[2] + spr) @ Rz(a + kijk) @ Rx(.03 * sin(t * 3 + f0)); amp = mix(.42, .26, seg(t, 6.2, 7.2)); zet(p, M, lambda q, f0=f0: Rx(-q * (.42 + amp * sin(t * mix(9, 6.5, seg(t, 6.2, 7.2)) + f0))))
         DIEP = T_(ze[0], ze[1], ze[2] - 2.6)               # wissel onder de sneeuw: zo blijft er door de bewegingsonscherpte geen spookbeeld hangen
-        if t >= TP: zet(rood, DIEP)
+        if t < 4.4 or t >= TP: zet(rood, DIEP)              # voor 4,4 s nog nergens te zien; hij komt van achter je
         else:
             def baan(t_): e = cl((t_ - 4.55) / (TP - 4.55), -.2, 1); e = e * (1.25 - .25 * e) if e > 0 else 1.25 * e; x, y = mix(a0[0], a1[0], e), mix(a0[1], a1[1], e); return x, y, zz(x, y)
             tu = seg(t, TP - .42, TP); rijd(rood, baan, t, extra=T_(0, 0, .55 * sin(tu * pi) - .25 * tu) @ Rz(.5 * sin(t * 13) * seg(t, 4.7, 5.0)) @ Ry(1.15 * tu * tu) @ Rx(.35 * sin(t * 11) + .7 * tu))

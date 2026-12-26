@@ -30,7 +30,7 @@ jobs:
           python3 - >> "$GITHUB_OUTPUT" <<'P'
           import json, os
           if os.environ["RONDE"] == "eind":
-              d = [f"{g}:{n * i // k}-{n * (i + 1) // k}" for g, n, k in (("f1", 312, 10), ("f2", 288, 9)) for i in range(k)]; s = 1
+              d = [f"{g}:{n * i // k}-{n * (i + 1) // k}" for g, n, k in (("f1", 68, 4), ("f2", 132, 8)) for i in range(k)]; s = 1
           else: d = ["f1:0-312", "f2:0-288"]; s = 24
           print("delen=" + json.dumps(d)); print(f"stap={s}")
           P
@@ -71,6 +71,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write
+      actions: read
     env: { STEP: "${{ needs.voorbereiden.outputs.stap }}" }
     steps:
       - uses: actions/checkout@v4
@@ -83,8 +84,12 @@ jobs:
           pip install -q numpy==2.5.5 scipy opencv-python-headless==5.1.0.95 OpenEXR==3.5.5
           mkdir /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright >/dev/null && npx playwright install --with-deps chromium >/dev/null
           ln -sfn /tmp/pw/node_modules "$GITHUB_WORKSPACE/node_modules"; fc-list | grep -c InterDisplay
+      # eerst alle beelden van de vorige ronde, daarna de verbeterde eroverheen
       - uses: actions/download-artifact@v4
-        with: { pattern: beelden-*, path: ex, merge-multiple: true }
+        with: { pattern: beelden-*, path: ex, merge-multiple: true, run-id: "51975897925", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: beelden-*, path: nieuw, merge-multiple: true }
+      - run: ls nieuw | wc -l; test "$(ls nieuw | wc -l)" = 200; cp -f nieuw/*.exr ex/
       - name: Beelden controleren
         run: |
           python - <<'P'
