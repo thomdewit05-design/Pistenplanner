@@ -4,6 +4,19 @@ Klaar om te plakken. Instagram staat maximaal 5 hashtags toe: gebruik daar de ee
 
 ## De 3D-films (nieuwste eerst)
 
+### Follow me! (grappige POV)
+Bestand: `skipilot-promo-follow-en-final.mp4`
+
+```
+"Just follow me!" Famous last words. 🫠
+
+Start a group in Skipilot before you head out: see your friends on the map, set a meeting point and get a route to it. Free on the App Store.
+
+Tag the friend who always yells "follow me" 👇
+
+#skiing #skitok #skihumor #pov #skipilot
+```
+
 ### It's an easy run (grappige POV)
 Bestand: `skipilot-promo-easy-en-final.mp4`
 

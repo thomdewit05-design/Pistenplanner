@@ -46,7 +46,7 @@ def bult(s): d = np.asarray(s, float) - LIP; return .95 * np.where(d < 0, np.exp
 def lucht(s): u = (s - LIP) / FLY; return max(0., .95 * (1 - u) + .95 * 4 * u * (1 - u) - float(bult(s))) if 0 < u < 1 else 0.
 def line():
     ph = .20 * np.sin(XS / 58 + .4) * np.clip((XS + 20) / 40, 0, 1) + .06 * np.sin(XS / 23); sl = .25 + .07 * np.sin(XS / 34 + 1.) + .05 * np.sin(XS / 13.); T = np.stack([np.cumsum(np.cos(ph)) * ds_, np.cumsum(np.sin(ph)) * ds_, -np.cumsum(sl) * ds_], 1); i = np.argmin(np.abs(XS)); T = T - T[i]; T[:, 2] += bult(XS); return T, ph
-FK = 83.
+FK = 83.; LINKS = (.30, .10)                                  # LINKS: hoe de helling links van de piste oploopt
 def crumbs(P, R_, r):                                       # veel losse brokjes sneeuw als één mesh (acht vlakken per stuk): scheelt per beeld veel tijd
     o = np.array([(1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)], float); f = np.array([(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)]); a = r.uniform(0, 6, len(P)); c, s_ = np.cos(a), np.sin(a); q = o[None] * r.uniform(.6, 1.3, (len(P), 6, 1)); q = np.stack([q[..., 0] * c[:, None] - q[..., 1] * s_[:, None], q[..., 0] * s_[:, None] + q[..., 1] * c[:, None], q[..., 2]], -1) * np.asarray(R_)[:, None, None]; return (P[:, None] + q).reshape(-1, 3), (f[None] + 6 * np.arange(len(P))[:, None, None]).reshape(-1, 3)
 def snow():
@@ -80,7 +80,7 @@ def slope():
         x, y = np.asarray(x, float), np.asarray(y, float); q = np.stack([x.ravel(), y.ravel()], 1); s, l, a = proj(q, K, XS, T, ph); e = np.maximum(0, a - WD(s)); tz = np.interp(s, XS, T[:, 2]); gg = np.interp(s, XS, gz)
         s2, l2, a2 = proj(q, KB, SB, TB, pb); e2 = np.maximum(0, a2 - 9.5) + 60 * (s2 <= 0); w1, w2 = 1 / (e + .6) ** 2, 1 / (e2 + .6) ** 2 * np.clip(s2 / 25, 0, 1); zc = (tz * w1 + np.interp(s2, SB, TB[:, 2]) * w2) / (w1 + w2); side = np.where(e2 < e, -1, l); m = e2 < e; s, l, a = np.where(m, s2 + FK, s), np.where(m, l2, l), np.where(m, a2, a); e = np.minimum(e, e2); w = np.where(m, 9.5, WD(s))
         k = np.clip(e / 30, 0, 1); z = zc * (1 - k) + np.minimum(gg, zc + 30) * k; big = fbm(q[:, 0] / 46, q[:, 1] / 46, 3, 4) - .45; sm_ = fbm(q[:, 0] / 6.5, q[:, 1] / 6.5, 8, 4) - .5; dr = ridged(q[:, 0] / 9 + .35 * q[:, 1] / 9, q[:, 1] / 26, 14, 3) - .4       # duinen en windribbels naast de piste
-        z = z + .30 * np.exp(-((e - .6) / .8) ** 2) * (e > 0) * np.clip(e / .4, 0, 1) + np.clip(e / 14, 0, 1) * (9 * big + 1.1 * sm_ + .35 * dr) + np.where(side > 0, .30 * np.minimum(e, 45) + .10 * e, -.20 * e - .0016 * e * e) + .10 * (fbm(q[:, 0] / 5.5, q[:, 1] / 5.5, 5, 3) - .5) * np.clip(1 - e, 0, 1)
+        z = z + .30 * np.exp(-((e - .6) / .8) ** 2) * (e > 0) * np.clip(e / .4, 0, 1) + np.clip(e / 14, 0, 1) * (9 * big + 1.1 * sm_ + .35 * dr) + np.where(side > 0, LINKS[0] * np.minimum(e, 45) + LINKS[1] * e, -.20 * e - .0016 * e * e) + .10 * (fbm(q[:, 0] / 5.5, q[:, 1] / 5.5, 5, 3) - .5) * np.clip(1 - e, 0, 1)
         return z.reshape(x.shape), l.reshape(x.shape), s.reshape(x.shape), e.reshape(x.shape)
     SN = snow()
     lo, hi = T.min(0), T.max(0)

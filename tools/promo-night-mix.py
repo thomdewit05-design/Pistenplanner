@@ -8,7 +8,7 @@ import cv2, numpy as np
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from promo_night_grade import daylight, grade, load, rays
 ex, tx, out = sys.argv[1:4]; mus = sys.argv[4] if len(sys.argv) > 4 else None; FPS = 30; W = int(os.environ.get("SIZE", 1080)); H = W * 16 // 9; STEP = int(os.environ.get("STEP", 1)); cv2.setNumThreads(1)
-FILM = os.environ.get("FILM", "night"); SH = dict(night=[("p0", 72), ("m1", 114), ("m2", 90), ("p1", 288), ("m3", 132)], lastlift=[("r0", 66), ("l1", 93), ("l2", 75), ("r1", 282), ("c1", 72), ("c2", 156)], whiteout=[("w1", 582), ("w2", 162)], unfold=[("u0", 90), ("u1", 225), ("u2", 240), ("u3", 165)], friends=[("f0", 90), ("f1", 225), ("f2", 240), ("f3", 165)], sun3d=[("g0", 90), ("g1", 225), ("g2", 240), ("g3", 165)], paper=[("w", 660)], real=[("r", 600)], easy=[("e1", 228), ("rw", 36), ("e2", 336)])[FILM]; F = [(g, i, n) for g, n in SH for i in range(n)]
+FILM = os.environ.get("FILM", "night"); SH = dict(night=[("p0", 72), ("m1", 114), ("m2", 90), ("p1", 288), ("m3", 132)], lastlift=[("r0", 66), ("l1", 93), ("l2", 75), ("r1", 282), ("c1", 72), ("c2", 156)], whiteout=[("w1", 582), ("w2", 162)], unfold=[("u0", 90), ("u1", 225), ("u2", 240), ("u3", 165)], friends=[("f0", 90), ("f1", 225), ("f2", 240), ("f3", 165)], sun3d=[("g0", 90), ("g1", 225), ("g2", 240), ("g3", 165)], paper=[("w", 660)], real=[("r", 600)], easy=[("e1", 228), ("rw", 36), ("e2", 336)], follow=[("f1", 312), ("f2", 288)])[FILM]; F = [(g, i, n) for g, n in SH for i in range(n)]
 if FILM == "whiteout": from promo_fog import fog
 def zoomblur(x, k):                                         # naar voren schieten: uitgesmeerd vanuit het midden
     h, w = x.shape[:2]; o = 0; n = 14
@@ -78,12 +78,13 @@ def one(k):
         if g == "g2" and e < 8: u = (1 - e / 8) ** 2; x = zoomblur(x, .5 * u) * (1 + .8 * u) + A * .7 * u ** 2
         if g == "g3" and i < 10: u = (1 - i / 10) ** 2; x = zoomblur(x, .3 * u) + A * .7 * u
         y = daylight(x.astype(np.float32), k, (W, H), json.load(open(f"{ex}/{g}-{i // STEP * STEP:04d}.json"))["sun"]).astype(np.float32)
-    elif FILM in ("real", "easy"):                                    # helmcamera: licht bolle lens, natuurlijke kleur
+    elif FILM in ("real", "easy", "follow"):                                    # helmcamera: licht bolle lens, natuurlijke kleur
         global LENS
         if "LENS" not in globals(): h, w = x.shape[:2]; Y, X = np.mgrid[0:h, 0:w].astype(np.float32); u, v = (X - w / 2) / (h / 2), (Y - h / 2) / (h / 2); q = (1 + .09 * (u * u + v * v)) / (1 + .09 * (1 + (w / h) ** 2)); LENS = (u * q * h / 2 + w / 2, v * q * h / 2 + h / 2)
         y = grade(cv2.remap(x, *LENS, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), k, (W, H), 1.10, .28, .20, 1.03).astype(np.float32); y = y + (y - cv2.GaussianBlur(y, (0, 0), 1.1 * W / 1080)) * .35
         if g == "e1" and i >= 215: y = lens(y, .10 + .62 * min(1, (i - 214) / 4) + .28 * max(0, i - 218) / 9)
         if rw: y = band(y, k, min(1, (j0 + 1) / 3))
+        if FILM == "follow" and (g == "f2" and i < 9 or g == "f1" and e < 3): u = (1 - i / 9) ** 1.6 if g == "f2" else (3 - e) / 3 * .7; y = y + (np.array([255, 214, 140]) - y) * u * .92          # gouden flits naar deel twee
         if g == "e2" and i < 7: u = 1 - i / 7; y = band(y, k, u) + 95 * u * u
     elif FILM == "paper": y = grade(x, i, (W, H), 1.32, .42, .22, 1.08).astype(np.float32)
     else: y = grade(x, k, (W, H)).astype(np.float32)
