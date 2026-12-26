@@ -1,0 +1,109 @@
+# Rekent de eindbeelden van de promofilm "It's an easy run" (tools/promo-easy.py) op meerdere computers tegelijk en zet de film in elkaar.
+# Tijdelijk en alleen op de branch promovideo; start alleen als dit bestand zelf wijzigt. Resultaat: branch promo-easy-uit.
+name: Promofilm renderen
+on:
+  push:
+    branches: [promovideo]
+    paths: [".github/workflows/promo-render.yml"]
+permissions:
+  contents: read
+env:
+  RONDE: proef          # proef = elk 24e beeld, eind = alles
+  PAKKETTEN: bpy==5.3.1 numpy==2.5.5 scipy scikit-image numba==0.68.1 opencv-python-headless==5.1.0.95 OpenEXR==3.5.5 rasterio pyproj pillow
+jobs:
+  voorbereiden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      delen: ${{ steps.d.outputs.delen }}
+      stap: ${{ steps.d.outputs.stap }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - id: d
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'P'
+          import json, os
+          if os.environ["RONDE"] == "eind":
+              d = [f"{g}:{n * i // k}-{n * (i + 1) // k}" for g, n, k in (("e1", 228, 8), ("e2", 336, 11)) for i in range(k)]; s = 1
+          else: d = ["e1:0-228", "e2:0-336"]; s = 24
+          print("delen=" + json.dumps(d)); print(f"stap={s}")
+          P
+      - run: sudo apt-get update -q && sudo apt-get install -y -q libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 && pip install -q $PAKKETTEN
+      - name: Berggegevens en decor
+        run: |
+          python tools/promo-real-data.py
+          W=90 SPP=1 python tools/promo-easy.py /tmp/x stills e1:1 e2:1 | grep -v Saved
+          ls -la ~/.cache/promo-real
+      - uses: actions/upload-artifact@v4
+        with: { name: decor, path: ~/.cache/promo-real, retention-days: 7, compression-level: 0 }
+  beelden:
+    needs: voorbereiden
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        deel: ${{ fromJSON(needs.voorbereiden.outputs.delen) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 && pip install -q $PAKKETTEN
+      - uses: actions/download-artifact@v4
+        with: { name: decor, path: ~/.cache/promo-real }
+      - name: Rekenen
+        env: { DEEL: "${{ matrix.deel }}", STEP: "${{ needs.voorbereiden.outputs.stap }}", W: "1080", SPP: "6" }
+        run: |
+          python tools/promo-easy.py uit "$DEEL" | grep -v Saved
+          echo "NAAM=beelden-${DEEL//:/-}" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ env.NAAM }}", path: "uit/*.exr", retention-days: 7, compression-level: 0, overwrite: true }
+  monteren:
+    needs: [voorbereiden, beelden]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env: { STEP: "${{ needs.voorbereiden.outputs.stap }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-inter libgl1
+          pip install -q numpy==2.5.5 scipy opencv-python-headless==5.1.0.95 OpenEXR==3.5.5
+          mkdir /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          ln -sfn /tmp/pw/node_modules "$GITHUB_WORKSPACE/node_modules"; fc-list | grep -c InterDisplay
+      - uses: actions/download-artifact@v4
+        with: { pattern: beelden-*, path: ex, merge-multiple: true }
+      - name: Beelden controleren
+        run: |
+          python - <<'P'
+          import os, sys; sys.path.insert(0, "tools")
+          from promo_night_grade import load
+          s = int(os.environ["STEP"]); fout = []; n = 0
+          for g, m in (("e1", 228), ("e2", 336)):
+              for i in range(0, m, s):
+                  try: x = load(f"ex/{g}-{i:04d}.exr"); ok = x.shape[:2] == (1920, 1080) and x.std() > .02 and x.mean() > .05
+                  except Exception as e: ok = False
+                  n += 1; fout += [] if ok else [(g, i)]
+          print(n, "beelden, fout:", fout); sys.exit(bool(fout))
+          P
+      - name: Tekst, geluid en montage
+        run: |
+          PAGE=promo-easy node tools/promo-video.mjs en --alpha tx & t=$!
+          python tools/promo-easy-music.py m.wav; wait $t
+          mkdir uit; FILM=easy python tools/promo-night-mix.py ex tx uit/film.mp4 m.wav
+          ffprobe -v error -count_frames -show_entries stream=codec_type,nb_read_frames,duration,width,height -of csv uit/film.mp4 | tee uit/info.txt
+          ffmpeg -i uit/film.mp4 -af ebur128=peak=true -vn -f null - 2>&1 | tail -14 | tee -a uit/info.txt; ls -la uit
+      - name: Naar de branch promo-easy-uit
+        run: |
+          cd uit; git init -q -b promo-easy-uit; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -q -m "Promofilm easy run ($RONDE)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" promo-easy-uit
