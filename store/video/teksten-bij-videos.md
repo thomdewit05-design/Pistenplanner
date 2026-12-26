@@ -4,6 +4,19 @@ Klaar om te plakken. Instagram staat maximaal 5 hashtags toe: gebruik daar de ee
 
 ## De 3D-films (nieuwste eerst)
 
+### It's an easy run (grappige POV)
+Bestand: `skipilot-promo-easy-en-final.mp4`
+
+```
+"Trust me, it's an easy run." 🙃
+
+Next time, let Skipilot pick: set your level, turn on "Avoid mogul runs" and get a route you'll actually enjoy. Free on the App Store.
+
+Tag the friend who says it's an easy run 👇
+
+#skiing #skitok #skihumor #pov #skipilot
+```
+
 ### First day (realistische POV)
 Bestand: `skipilot-promo-real-en-final.mp4`
 
