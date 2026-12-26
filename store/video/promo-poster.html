@@ -1,0 +1,79 @@
+<!doctype html>
+<!-- "Look closer": een skiposter in zeefdrukstijl met één oneindige zoom. Berg > gondel > skibril > hut > Watch > dorp > kamer > de poster aan de muur (= het begin).
+     Alles is met code getekend (geen schermafbeeldingen). Elke scène is 1080x1920 en heeft een "portaal" waarin de volgende scène staat.
+     Muziek: tools/promo-poster-music.py. Opnemen: PAGE=promo-poster FPS=60 JOBS=3 RATE=20 node tools/promo-video.mjs en -->
+<html><head><meta charset="utf-8"><title>Skipilot: look closer</title><style>
+@font-face{font-family:Josefin;src:url(fonts/josefin-sans-latin-700-normal.woff2);font-weight:700}
+@font-face{font-family:Yellowtail;src:url(fonts/yellowtail-latin-400-normal.woff2)}
+html,body{margin:0;background:#111;overflow:hidden}#stage{position:absolute;width:1080px;height:1920px;transform-origin:0 0}canvas{display:block}
+</style></head><body><div id="stage"><canvas id="gl" width="1080" height="1920"></canvas></div>
+<script src="kit.js"></script><script src="poster-art.js"></script><script>
+// ---------- tijdlijn: scène i staat op T[i] schermvullend; ertussen zoomt het beeld door het portaal ----------
+const D = [4, 4, 4, 4, 4, 6], T = D.reduce((a, d) => (a.push(a[a.length - 1] + d), a), [0]), DURA = T[6], K = .86;
+const warp = x => x - K * Math.sin(2 * Math.PI * x) / (2 * Math.PI);
+const prog = (i, x) => i < 5 ? warp(x) : (x < 1 / 3 ? x * 3 * .07 : .07 + .93 * warp((x - 1 / 3) * 1.5));     // bij het slot 2 s langer stilhangen
+// complexe getallen: z -> a*z + b is schalen + draaien + schuiven
+const cm = (p, q) => [p[0] * q[0] - p[1] * q[1], p[0] * q[1] + p[1] * q[0]], cs = (p, q) => [p[0] - q[0], p[1] - q[1]], ca = (p, q) => [p[0] + q[0], p[1] + q[1]];
+const cd = (p, q) => { const n = q[0] * q[0] + q[1] * q[1]; return [(p[0] * q[0] + p[1] * q[1]) / n, (p[1] * q[0] - p[0] * q[1]) / n]; };
+const cpow = (a, u) => { const m = Math.hypot(a[0], a[1]) ** u, g = Math.atan2(a[1], a[0]) * u; return [m * Math.cos(g), m * Math.sin(g)]; };
+function sim(P){ const r = P.w / 1080, a = [r * Math.cos(P.rot || 0), r * Math.sin(P.rot || 0)]; return {a, b:cs([P.x, P.y], cm(a, [540, 960]))}; }
+const mk = () => { const c = document.createElement("canvas"); c.width = 1080; c.height = 1920; return c.getContext("2d", {alpha:false}); };
+const A = mk(), B = mk(); ART.use(A, B);
+const both = f => { f(A); f(B); };
+function drawScene(i, tau, k, depth, zoomIn){                      // k = schaal op het scherm; zoomIn = hoe ver we al in het portaal van deze scène zitten (0..1)
+  const s = ART.scenes[i % 6], P = s.portal(tau);
+  s.back(tau, zoomIn);
+  const m = sim(P), sc = k * P.w / 1080;
+  if(depth < 3 && sc > .004){ both(c => { c.save(); c.clip(P.path); c.transform(m.a[0], m.a[1], -m.a[1], m.a[0], m.b[0], m.b[1]); });
+    drawScene(i + 1, tau - D[i % 6], sc, depth + 1, 0); both(c => c.restore()); }
+  s.front?.(tau, zoomIn);
+}
+// ---------- eindbeeld: korrel zoals bij zeefdruk; de korrel zoomt mee en wordt onderweg steeds ververst ----------
+const g = $("gl").getContext("webgl2", {preserveDrawingBuffer:true, antialias:false});
+const VS = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0, 1); }`, FS = `#version 300 es
+precision highp float; uniform sampler2D cA, cB, nz; uniform vec4 m0, m1; uniform float mixo; out vec4 o;
+vec2 X(vec4 m, vec2 p){ return vec2(m.x*p.x - m.y*p.y + m.z, m.x*p.y + m.y*p.x + m.w); }
+vec4 G(vec4 m, vec2 p){ return texelFetch(nz, ivec2(mod(floor(X(m, p)), 512.)), 0); }
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, 1920. - gl_FragCoord.y);
+  vec4 n0 = texture(nz, X(m0, p)/512.), n1 = texture(nz, X(m1, p)/512.);
+  // de korrel zelf nooit uitmiddelen (dan verandert de dichtheid tijdens het zoomen), wel hele punten kiezen
+  vec4 k0 = G(m0, p), k1 = G(m1, p), q = mix(n0, n1, mixo); float n = k1.a < mixo ? k1.r : k0.r;
+  vec2 uv = (p + (q.gb - .5)*1.7) / vec2(1080., 1920.);                                     // inktrand: heel licht gekarteld
+  vec3 c = texture(cA, uv).rgb, s = texture(cB, uv).rgb;
+  float e = .09;
+  c = mix(c, c*vec3(.52,.50,.62), smoothstep(n - e, n + e, s.r*1.04 - .02));
+  c = mix(c, mix(c, vec3(1.,.957,.86), .72), smoothstep(n - e, n + e, s.g*1.04 - .02));
+  c = mix(c, mix(c, vec3(1.,.70,.28), .78), smoothstep(n - e, n + e, s.b*1.04 - .02));
+  c *= 1. + (q.g - .5)*.10;                                                                // papier
+  c = mix(c, vec3(.97,.91,.80), smoothstep(.965, .99, q.b)*.16);                             // hier en daar wat minder inkt
+  o = vec4(c, 1.); }`;
+const sh = (ty, src) => { const x = g.createShader(ty); g.shaderSource(x, src); g.compileShader(x); if(!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); return x; };
+const pr = g.createProgram(); g.attachShader(pr, sh(g.VERTEX_SHADER, VS)); g.attachShader(pr, sh(g.FRAGMENT_SHADER, FS)); g.linkProgram(pr); g.useProgram(pr);
+g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.bindAttribLocation(pr, 0, "p"); g.vertexAttribPointer(g.getAttribLocation(pr, "p"), 2, g.FLOAT, false, 0, 0);
+const U = n => g.getUniformLocation(pr, n), tex = (u, rep, fil) => { const t = g.createTexture(); g.activeTexture(g.TEXTURE0 + u); g.bindTexture(g.TEXTURE_2D, t); for(const [k, v] of [[g.TEXTURE_WRAP_S, rep], [g.TEXTURE_WRAP_T, rep], [g.TEXTURE_MIN_FILTER, fil], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, k, v); return t; };
+tex(0, g.CLAMP_TO_EDGE, g.LINEAR); tex(1, g.CLAMP_TO_EDGE, g.LINEAR); tex(2, g.REPEAT, g.LINEAR);
+{ // ruis: r = korrel (gelijk verdeeld), g = zacht papier, b = inktrand
+  const N = 512, rnd = ART.rng(5), w = new Float32Array(N * N).map(() => rnd()), blur = (s, r) => { let d = s; for(let q = 0; q < 2; q++){ const e = new Float32Array(N * N); for(let y = 0; y < N; y++) for(let x = 0; x < N; x++){ let v = 0; for(let k = -r; k <= r; k++) v += q ? d[((y + k + N) % N) * N + x] : d[y * N + (x + k + N) % N]; e[y * N + x] = v / (2 * r + 1); } d = e; } return d; };
+  const rank = s => { const id = [...s.keys()].sort((a, b) => s[a] - s[b]), e = new Float32Array(N * N); id.forEach((k, j) => e[k] = j / (N * N)); return e; };
+  const soft = blur(w, 4), hp = rank(w.map((v, k) => v - soft[k] * 2)), pap = rank(blur(new Float32Array(N * N).map(() => rnd()), 3)), ink = rank(blur(new Float32Array(N * N).map(() => rnd()), 2)), w2 = new Float32Array(N * N).map(() => rnd());      // a = losse loting: welk octaaf
+  const px = new Uint8Array(N * N * 4); for(let k = 0; k < N * N; k++){ px[4 * k] = hp[k] * 255; px[4 * k + 1] = pap[k] * 255; px[4 * k + 2] = ink[k] * 255; px[4 * k + 3] = w2[k] * 254; }
+  g.activeTexture(g.TEXTURE2); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, N, N, 0, g.RGBA, g.UNSIGNED_BYTE, px); }
+g.uniform1i(U("cA"), 0); g.uniform1i(U("cB"), 1); g.uniform1i(U("nz"), 2);
+const ACC = [{a:[1, 0], b:[0, 0]}]; for(let i = 0; i < 6; i++){ const m = sim(ART.scenes[i].portal(D[i])), q = ACC[i]; ACC.push({a:cm(q.a, m.a), b:ca(cm(q.a, m.b), q.b)}); }
+
+function render(t){
+  let i = 0; while(i < 5 && t >= T[i + 1]) i++;
+  const tau = t - T[i], u = prog(i, Math.min(1, tau / D[i])), m = sim(ART.scenes[i].portal(tau)), c = cd(m.b, cs([1, 0], m.a)), w = cpow(m.a, u), iv = cd([1, 0], w), off = cs(c, cm(iv, c));
+  both(x => { x.setTransform(iv[0], iv[1], -iv[1], iv[0], off[0], off[1]); });
+  drawScene(i, tau, Math.hypot(...iv), 0, u);
+  // korrel: scherm -> wereld (van de eerste scène), per octaaf
+  const q = ACC[i], ga = cm(q.a, w), gb = ca(cm(q.a, cs(c, cm(w, c))), q.b), lv = -Math.log2(Math.hypot(...ga)), L = Math.floor(lv), md = x => ((x % 512) + 512) % 512;
+  const mm = l => { const f = 2 ** l; return [ga[0] * f, ga[1] * f, md(gb[0] * f), md(gb[1] * f)]; };
+  g.uniform4fv(U("m0"), mm(L)); g.uniform4fv(U("m1"), mm(L + 1)); g.uniform1f(U("mixo"), lv - L);
+  [A, B].forEach((x, k) => { g.activeTexture(g.TEXTURE0 + k); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, x.canvas); });
+  g.viewport(0, 0, 1080, 1920); g.drawArrays(g.TRIANGLES, 0, 3); g.finish();
+}
+Promise.all([document.fonts.load("700 80px Josefin"), document.fonts.load("80px Yellowtail")]).then(() => boot(DURA, render));
+</script></body></html>

@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skipilot: de hele app in motion design (versie 3)</title>
+<!-- De hele app uitgelegd in motion design, zonder één schermafbeelding: alles is getekend (WebGL, canvas, SVG, CSS). 1080×1920, met stem.
+     De stem bepaalt het tempo: tools/promo-explain-voice.py spreekt de zinnen in, meet ze en schrijft explain-voice.js (of -short.js);
+     deze pagina leest daaruit wanneer elke scène begint en eindigt en laat de woorden van de kop op de stem binnenkomen.
+     ?cut=short geeft de korte versie (15 s): de pagina tekent alleen de scènes die in het stembestand staan.
+       hook   een wirwar van pistes trekt samen tot één gouden lijn
+       tap    de lijn ligt op een berg, de berg staat op een telefoon (getekende app); één tik plant de dag
+       prefs  drie schakelaars; de route verlegt zich om de zwarte piste heen
+       fly    de berg komt uit het scherm en wordt 3D (explain-gl.js); vlucht over de route, daarna trekt de zon over
+       watch  navigatie; de Watch tikt links en rechts (patronen uit de Watch-app: links 0 / 0,16 / 0,61 / 0,77 s, rechts 0 / 0,16 / 0,32 s)
+       group  vrienden op dezelfde berg        last   schemer, sneeuw, de route naar het dal voor de laatste lift
+       sos    de knop en je positie            world  de echte plekken (motion-areas.js) op echte kustlijnen (motion-coast.js)
+       brand  de wereldbol krimpt tot het pictogram
+     De gouden stip is de rode draad en vliegt bij elke overgang door naar de volgende scène.
+     Maken: python3 tools/promo-explain-voice.py <kokoro> [short]; PAGE=promo-explain [CUT=short] FPS=60 BLUR=2 node tools/promo-video.mjs en;
+            python3 tools/promo-music.py explain [short] -->
+<link rel="stylesheet" href="../../vendor/fonts.css">
+<style>
+  html,body{margin:0;background:#000;overflow:hidden}
+  #stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:0 0;font-family:'Barlow',system-ui,sans-serif;color:#fff;background:#070D15}
+  .abs{position:absolute;left:0;top:0;will-change:transform,opacity}
+  .full{width:1080px;height:1920px}
+  svg.full{overflow:visible}
+  #bg{background:radial-gradient(90% 60% at 50% 45%,#16385F 0%,#0B1929 55%,#070D15 100%)}
+  #grid{background-image:radial-gradient(rgba(255,255,255,.13) 1.6px,transparent 1.7px);background-size:54px 54px;-webkit-mask-image:radial-gradient(70% 55% at 50% 48%,#000 20%,transparent 100%);mask-image:radial-gradient(70% 55% at 50% 48%,#000 20%,transparent 100%)}
+  #vig{background:radial-gradient(75% 62% at 50% 50%,rgba(0,0,0,0) 55%,rgba(0,0,0,.42) 100%);pointer-events:none}
+  #segs{left:90px;top:150px;width:900px;display:flex;gap:8px} #segs i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden} #segs i u{display:block;height:100%;width:0;background:#FFC400}
+  #hl{left:90px;top:192px;width:900px;font-weight:700;font-size:84px;line-height:1.03;letter-spacing:-2.5px} #hl i{font-style:normal;display:inline-block;margin-right:.24em;font-variant-numeric:tabular-nums}
+  .sc{opacity:0;transform-origin:540px 960px}
+  .pill{border-radius:60px;background:#fff;color:#0F1C2B;font-weight:700;font-size:44px;padding:22px 44px 26px;white-space:nowrap;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  .dark{background:#0F1C2B;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5),0 0 0 2px rgba(255,255,255,.12) inset}
+  .card{border-radius:44px;background:rgba(255,255,255,.97);color:#0F1C2B;box-shadow:0 30px 70px rgba(0,0,0,.45);box-sizing:border-box}
+  .lab{font-weight:600;font-size:34px;color:#55687A}
+  #hero{left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;background:#FFC400;border:8px solid #fff;box-sizing:border-box;box-shadow:0 0 0 10px rgba(255,196,0,.25),0 0 50px 12px rgba(255,196,0,.55)}
+  .ghost{left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;background:#FFC400;opacity:0}
+  #sunGlow{left:-170px;top:-170px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,#FFF0B0 0%,#FFC400 30%,rgba(255,196,0,.35) 33%,rgba(255,196,0,0) 70%);opacity:0}
+  /* de telefoon */
+  #mapbg{background:linear-gradient(180deg,#E6EEF7,#D3E0EE);opacity:0}
+  #chrome{box-sizing:content-box;border:16px solid #10151C;box-shadow:0 0 0 3px #7C8794,0 0 0 5px #2A323C,0 70px 140px rgba(0,0,0,.7),0 0 0 2px rgba(255,255,255,.12) inset;opacity:0;pointer-events:none}
+  #ui{left:230px;top:470px;width:620px;height:1180px;border-radius:70px;overflow:hidden;opacity:0;color:#0F1C2B}
+  #ui .isle{position:absolute;left:215px;top:22px;width:190px;height:52px;border-radius:30px;background:#05070A}
+  #ui .srch{position:absolute;left:28px;top:98px;width:452px;height:76px;border-radius:40px;background:#fff;box-shadow:0 8px 24px rgba(15,28,43,.18);font-weight:600;font-size:30px;line-height:74px;padding-left:76px;box-sizing:border-box;color:#55687A}
+  #ui .srch:before{content:"";position:absolute;left:28px;top:23px;width:20px;height:20px;border:5px solid #55687A;border-radius:50%}
+  #ui .sosc{position:absolute;right:28px;top:98px;width:76px;height:76px;border-radius:50%;background:#E5281C;color:#fff;font-weight:700;font-size:26px;line-height:76px;text-align:center}
+  .sheet{position:absolute;left:0;bottom:0;width:620px;background:#fff;border-radius:44px 44px 0 0;box-shadow:0 -14px 40px rgba(15,28,43,.2)}
+  .sheet .grab{position:absolute;left:270px;top:14px;width:80px;height:8px;border-radius:4px;background:#C9D3DE}
+  #sh0,#sh1{height:340px} #sh0 b,#sh1 b{position:absolute;left:36px;top:44px;font-weight:700;font-size:36px}
+  .btn{position:absolute;left:32px;width:556px;height:88px;border-radius:46px;background:#0F1C2B;color:#fff;font-weight:700;font-size:34px;line-height:86px;text-align:center}
+  #sh1 b{font-size:66px;top:30px;letter-spacing:-2px} #sh1 span{position:absolute;left:240px;top:58px;font-weight:600;font-size:26px;color:#55687A;white-space:nowrap}
+  .tabs{position:absolute;left:32px;bottom:26px;width:556px;height:84px;border-radius:44px;background:#F1F5F9;display:flex;justify-content:space-around;align-items:center} .tabs i{width:30px;height:30px;border-radius:9px;background:#B4C0CD} .tabs i.on{width:104px;height:64px;border-radius:32px;background:#0F1C2B}
+  #sh2{height:650px} #sh2 b.t{position:absolute;left:36px;top:40px;font-weight:700;font-size:38px}
+  #lvl{position:absolute;left:32px;top:108px;width:556px;height:84px;border-radius:26px;background:#EEF2F7;display:flex} #lvl span{flex:1;text-align:center;font-weight:700;font-size:27px;line-height:84px;position:relative;z-index:1} #lvl span i{display:inline-block;width:18px;height:18px;border-radius:5px;margin-right:8px}
+  #lvlSel{position:absolute;left:6px;top:6px;width:182px;height:72px;border-radius:22px;background:#fff;box-shadow:0 4px 12px rgba(15,28,43,.18)}
+  .row{position:absolute;left:36px;width:548px;height:104px;display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:33px;border-bottom:2px solid #EEF2F7}
+  .tog{width:104px;height:62px;border-radius:32px;background:#C9D3DE;position:relative} .tog i{position:absolute;left:5px;top:5px;width:52px;height:52px;border-radius:50%;background:#fff;box-shadow:0 4px 10px rgba(0,0,0,.3)}
+  #tapR{left:540px;top:1404px;width:0;height:0} #tapR i{position:absolute;left:-70px;top:-70px;width:140px;height:140px;border-radius:50%;border:7px solid #FFC400;box-sizing:border-box;background:rgba(255,196,0,.18)}
+  /* groep en laatste lift */
+  .av{left:-44px;top:-44px;width:88px;height:88px;border-radius:50%;border:7px solid #fff;box-sizing:border-box;color:#fff;font-weight:700;font-size:42px;line-height:72px;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  .av u{position:absolute;left:50%;top:82px;transform:translateX(-50%);text-decoration:none;background:#0F1C2B;border-radius:16px;padding:2px 16px 5px;font-size:30px;line-height:36px}
+  .ok{width:74px;height:74px;border-radius:50%;background:#22B573;box-shadow:0 10px 26px rgba(0,0,0,.45)} .ok svg{width:74px;height:74px}
+  #lastC{left:90px;top:1290px;width:900px;height:190px;padding:0 40px;display:flex;align-items:center;gap:36px;background:#FFF3C9;border-radius:50px} #lastC b{display:block;font-weight:700;font-size:62px;line-height:1.04;letter-spacing:-2px}
+  .snow{width:10px;height:10px;border-radius:50%;background:#fff}
+  /* navigatie en Watch */
+  #navCard{background:#0F1C2B;color:#fff;left:90px;top:470px;width:900px;height:200px;border-radius:50px;padding:0 50px;display:flex;align-items:center;gap:44px}
+  #navCard b{display:block;font-size:100px;line-height:1;letter-spacing:-3px;font-weight:700;font-variant-numeric:tabular-nums} #navCard span{display:block;font-size:38px;font-weight:600;color:#B9C8D8;margin-top:6px}
+  #watch{left:340px;top:980px;width:400px;height:480px}
+  #watch .band{position:absolute;left:54px;width:292px;height:240px;background:linear-gradient(90deg,#141b25,#2c3948 30%,#34435a 50%,#2c3948 70%,#141b25);border-radius:44px}
+  #watch .case{position:absolute;inset:0;border-radius:110px;background:linear-gradient(135deg,#E3E7EC 0%,#59616C 16%,#0b0f14 50%,#333A45 80%,#D0D6DE 100%);box-shadow:0 60px 120px rgba(0,0,0,.8)}
+  #watch .scr{position:absolute;left:24px;top:24px;right:24px;bottom:24px;border-radius:88px;background:linear-gradient(180deg,#2A8DE6,#1763B4);overflow:hidden}
+  #watch .scr u{position:absolute;left:-60%;top:-20%;width:70%;height:140%;background:linear-gradient(100deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.28) 50%,rgba(255,255,255,0) 70%)}
+  #watch .crown{position:absolute;right:-22px;top:130px;width:26px;height:84px;border-radius:10px;background:linear-gradient(90deg,#59616C,#C2C9D2)}
+  #watch svg{position:absolute;left:76px;top:60px;width:200px;height:200px} #watch .scr b{position:absolute;left:0;top:290px;width:100%;text-align:center;font-weight:700;font-size:64px}
+  .ring{box-sizing:border-box;left:340px;top:980px;width:400px;height:480px;border-radius:116px;border:7px solid #FFC400;opacity:0}
+  #pat{left:0;top:1530px;width:1080px;text-align:center} #pat i{display:inline-block;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.25);margin:0 9px} #pat i.gap{background:none;width:30px}
+  /* SOS */
+  #sosB{left:390px;top:500px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FF6B5E,#E5281C);font-weight:700;font-size:112px;line-height:296px;text-align:center;letter-spacing:2px;box-shadow:0 30px 90px rgba(229,40,28,.6)}
+  .sring{left:390px;top:500px;width:300px;height:300px;border-radius:50%;border:6px solid #FF5446;box-sizing:border-box}
+  #sosC{left:90px;top:920px;width:900px;padding:44px 54px 50px} #sosC b{display:block;font-weight:700;font-size:100px;line-height:1;letter-spacing:-2px;font-variant-numeric:tabular-nums} #sosC .call{float:right;margin-top:-8px;border-radius:50px;background:#E5281C;color:#fff;font-weight:700;font-size:56px;padding:20px 46px 24px}
+  /* merk */
+  #brand{text-align:center;opacity:0}
+  #brand img{position:absolute;left:390px;top:520px;width:300px;height:300px;border-radius:70px;box-shadow:0 40px 140px rgba(31,127,214,.6)}
+  #brand b{position:absolute;left:0;top:880px;width:1080px;font-weight:700;font-size:160px;letter-spacing:-5px}
+  #brand span{position:absolute;left:0;top:1076px;width:1080px;font-weight:600;font-size:44px;letter-spacing:8px;text-transform:uppercase;color:#9FB6CC}
+  #brand p{position:absolute;left:0;top:1210px;width:1080px;margin:0;display:flex;justify-content:center;gap:16px} #brand p i{font-style:normal;border-radius:40px;border:2px solid rgba(255,255,255,.3);padding:12px 28px 15px;font-weight:600;font-size:34px}
+  #veil{background:#070D15;opacity:0}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg" class="abs full"></div><div id="grid" class="abs full"></div>
+  <div id="mapbg" class="abs"></div>
+  <canvas id="gl" class="abs" width="1080" height="1920"></canvas>
+  <canvas id="tg" class="abs" width="1080" height="1920"></canvas>
+  <div id="sunGlow" class="abs"></div>
+  <!-- de getekende app in de telefoon -->
+  <div id="ui" class="abs">
+    <div class="isle"></div><div class="srch">Search a ski area</div><div class="sosc">SOS</div>
+    <div id="sh0" class="sheet"><div class="grab"></div><b>Where do you want to go?</b><div class="btn" style="top:112px">☀ Today's day route</div><div class="tabs"><i class="on"></i><i></i><i></i><i></i><i></i></div></div>
+    <div id="sh1" class="sheet"><div class="grab"></div><b id="s1t"></b><span id="s1s"></span><div class="btn" style="top:112px">▶ Start navigation</div><div class="tabs"><i class="on"></i><i></i><i></i><i></i><i></i></div></div>
+    <div id="sh2" class="sheet"><div class="grab"></div><b class="t">Your route, your way</b>
+      <div id="lvl"><div id="lvlSel"></div><span><i style="background:#3B8DF0"></i>Easy</span><span><i style="background:#E5463C"></i>Medium</span><span><i style="background:#0A0E13"></i>Difficult</span></div>
+      <div class="row" style="top:214px">Avoid mogul runs<div class="tog"><i></i></div></div><div class="row" style="top:318px">Avoid T-bars<div class="tog"><i></i></div></div><div class="row" style="top:422px;border:0">Prefer sunny runs<div class="tog"><i></i></div></div>
+      <div class="tabs"><i></i><i></i><i></i><i></i><i class="on"></i></div></div>
+  </div>
+  <div id="chrome" class="abs"></div><div id="tapR" class="abs"><i></i></div>
+  <div id="oFly" class="abs full sc"><div id="flyP" class="abs pill dark" style="left:90px;top:1400px">▶ 3D flight of your route</div><div id="clock" class="abs pill" style="left:90px;top:1400px;font-variant-numeric:tabular-nums"></div><div id="sunny" class="abs pill dark" style="left:330px;top:1400px"><span style="color:#FFC400">●</span> In the sun now</div></div>
+  <div id="oGroup" class="abs full sc">
+    <div class="abs av" id="av0" style="background:#E0457B">E<u>Emma</u></div><div class="abs av" id="av1" style="background:#F08A24">M<u>Mia</u></div><div class="abs av" id="av2" style="background:#18A7B5">N<u>Noah</u></div><div class="abs av" id="av3" style="background:#1F7FD6">Y<u>You</u></div>
+    <div id="bub" class="abs pill" style="left:230px;top:1390px;border-radius:44px 44px 44px 10px;font-size:46px;padding:24px 40px 28px;transform-origin:0 100%">Lunch at 12:30?</div>
+    <div class="abs ok" id="ok0"><svg viewBox="0 0 74 74" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 38 L33 50 L54 26"/></svg></div>
+    <div class="abs ok" id="ok1"><svg viewBox="0 0 74 74" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 38 L33 50 L54 26"/></svg></div>
+    <div class="abs ok" id="ok2"><svg viewBox="0 0 74 74" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 38 L33 50 L54 26"/></svg></div>
+  </div>
+  <div id="oLast" class="abs full sc"><div id="snowBox"></div>
+    <div id="lastC" class="abs card"><svg width="150" height="150" viewBox="0 0 200 200"><circle cx="100" cy="100" r="82" fill="none" stroke="rgba(15,28,43,.12)" stroke-width="18"/><circle id="lastR" cx="100" cy="100" r="82" fill="none" stroke="#F0A800" stroke-width="18" stroke-linecap="round" pathLength="1" stroke-dasharray="1" transform="rotate(-90 100 100)"/><text id="lastN" x="100" y="126" text-anchor="middle" font-family="Barlow" font-weight="700" font-size="80" fill="#0F1C2B"></text></svg><div><b>Lifts close in <span id="lastT"></span> min</b><span class="lab">Last lift at 16:30 · route to the valley</span></div></div>
+  </div>
+  <!-- navigatie en de Watch -->
+  <div id="sWatch" class="abs full sc">
+    <div id="navW" class="abs full"><svg class="abs full" viewBox="0 0 1080 1920"><defs><linearGradient id="pg" gradientUnits="userSpaceOnUse" x1="0" y1="720" x2="0" y2="1560"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".22" stop-color="#DCE8F5" stop-opacity=".92"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+      <polygon id="piste" fill="url(#pg)"/><polygon id="gold" fill="#FFC400"/><g id="trees"></g>
+      <g id="navMe"><circle r="74" fill="rgba(31,127,214,.25)"/><path d="M0 -52 L40 40 L0 20 L-40 40 Z" fill="#1F7FD6" stroke="#fff" stroke-width="8" stroke-linejoin="round"/></g></svg>
+      <div id="navCard" class="abs card"><svg width="150" height="150" viewBox="0 0 110 110" fill="none" stroke="#FFC400" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M28 96 V56 a22 22 0 0 1 22 -22 H84"/><path d="M66 14 L86 34 L66 54"/></svg><div><b id="navM"></b><span>Keep right onto run 12</span></div></div></div>
+    <div id="rings"></div>
+    <div id="watch" class="abs"><div class="band" style="top:-150px"></div><div class="band" style="bottom:-120px;height:200px"></div><div class="crown"></div><div class="case"></div>
+      <div class="scr"><svg viewBox="0 0 200 200" fill="none" stroke="#FFC400" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"><g id="wArr"><path d="M170 150 V105 a40 40 0 0 0 -40 -40 H40"/><path d="M82 22 L38 65 L82 108"/></g><path id="wUp" d="M100 160 V50 M56 92 L100 46 L144 92"/></svg><b id="wTxt"></b><u></u></div></div>
+    <div id="pat" class="abs"></div>
+  </div>
+  <!-- SOS -->
+  <div id="sSos" class="abs full sc"><div id="srings"></div><div id="sosB" class="abs">SOS</div>
+    <div id="sosC" class="abs card"><div class="call">Call 112</div><span class="lab">Your position</span><b id="lat"></b><b id="lon"></b><span class="lab" style="display:block;margin-top:14px">On run 12 (red) · 2,140 m</span></div></div>
+  <!-- de wereld -->
+  <canvas id="globe" class="abs" width="1080" height="900" style="top:470px;opacity:0"></canvas>
+  <div id="segs" class="abs"></div><div id="hl" class="abs"></div>
+  <div id="brand" class="abs full"><img src="../../icons/icon-512.png" alt=""><b>Skipilot</b><span>Free on the App Store</span><p><i>Offline maps</i><i>Trip planner</i><i>10 languages</i></p></div>
+  <div id="vig" class="abs full"></div>
+  <div id="ghosts"></div><div id="hero" class="abs"></div>
+  <div id="veil" class="abs full"></div>
+</div>
+<script src="kit.js"></script>
+<script>document.write('<script src="explain-voice' + (Q.get("cut") === "short" ? "-short" : "") + '.js"><\/script>');</script>
+<script src="motion-areas.js"></script>
+<script src="motion-coast.js"></script>
+<script src="explain-gl.js"></script>
+<script>
+const V = window.VOICE, DUR = V.dur, SCN = Object.fromEntries(V.scenes.map(s => [s.id, s])), ORD = V.scenes.map(s => s.id), has = id => !!SCN[id], NONE = {a:1e6, b:1e6 + 1, lines:[]};
+const A = id => (SCN[id] || NONE).a, B = id => (SCN[id] || NONE).b;
+const spring = u => u <= 0 ? 0 : u >= 1 ? 1 : 1 - Math.exp(-6.5 * u) * Math.cos(11 * u), mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const {ROUTE_A, ROUTE_B, VALLEY, SPLIT, PISTES, along, proj} = MTN, RT = has("prefs") ? ROUTE_B : ROUTE_A;
+if(!MTN.init($("gl"))) document.body.dataset.missing = "WebGL";
+const FEAT = ORD.filter(id => id !== "hook" && id !== "brand"); $("segs").innerHTML = FEAT.map(() => "<i><u></u></i>").join(""); const segU = [...$("segs").querySelectorAll("u")];
+const LEFT = [0, .16, .61, .77], RIGHT = [0, .16, .32], WL = (SCN.watch || NONE).lines, TL = WL.length > 2 ? WL[1].b + .1 : 1e6, TR = WL.length ? WL[WL.length - 1].b + .1 : 1e6;
+const rings = [0, 1, 2, 3].map(() => { const r = document.createElement("div"); r.className = "abs ring"; $("rings").appendChild(r); return r; });
+const srings = [0, 1, 2].map(() => { const r = document.createElement("div"); r.className = "abs sring"; $("srings").appendChild(r); return r; });
+const trees = Array.from({length:16}, () => { const g = document.createElementNS("http://www.w3.org/2000/svg", "g"); g.innerHTML = '<path d="M0 -120 L44 -30 L20 -30 L56 40 L-56 40 L-20 -30 L-44 -30 Z" fill="#1E5C46"/><rect x="-8" y="40" width="16" height="26" fill="#3A2A1C"/>'; $("trees").appendChild(g); return g; });
+const flakes = Array.from({length:60}, () => { const d = document.createElement("div"); d.className = "abs snow"; $("snowBox").appendChild(d); return d; });
+const ghosts = Array.from({length:7}, () => { const d = document.createElement("div"); d.className = "abs ghost"; $("ghosts").appendChild(d); return d; });
+const togs = [...document.querySelectorAll("#sh2 .tog")];
+
+// ===== de camera over de berg: [tijdstip, draaiing, plat, hoogte, schaal, midden-y, lineair naar dit punt] =====
+const HOOK = [0, .94, 60, 500, 940], PHONE = [0, .94, 60, 282, 915], PREFS = [0, .94, 60, 212, 800];
+const CK = [[0, ...HOOK], [A("tap") + .05, ...HOOK], [A("tap") + .95, ...PHONE], [B("tap"), ...PHONE]];
+if(has("prefs")) CK.push([A("prefs") + .7, ...PREFS], [B("prefs"), ...PREFS]);
+CK.push([A("fly") + 1.3, -.75, .5, 330, 440, 1010], [B("fly") + .3, .1, .5, 330, 455, 1010, 1]);
+if(has("group")) CK.push([A("group") - .05, .3, .6, 290, 430, 990], [B("group"), .55, .6, 290, 445, 990, 1], [B("last") + .3, .95, .62, 280, 460, 990, 1]);
+function camAt(t){ let i = 0; while(i < CK.length - 2 && t > CK[i + 1][0]) i++; const a = CK[i], b = CK[i + 1], u = seg(t, a[0], b[0]), k = b[6] ? u : eio(u), v = n => lerp(a[n], b[n], k), yaw = v(1);
+  return {c:Math.cos(yaw), s:Math.sin(yaw), pt:v(2), hs:v(3), sc:v(4), cy:v(5)}; }
+const pj = (t, p) => proj(camAt(t), p).slice(0, 2);
+// de telefoon: 0 = volledig beeld, 1 = de berg staat in het scherm
+const SCR = [230, 470, 620, 1180, 70], FULL = [-60, -60, 1200, 2040, 0], phoneK = t => eio(seg(t, A("tap") + .05, A("tap") + .95)) * (1 - eio(seg(t, A("fly") + .1, A("fly") + 1.0)));
+// ===== opening: de wirwar =====
+const tc = $("tg").getContext("2d"), TM = 56, rnd = (i, j) => { const s = Math.sin(i * 91.7 + j * 47.3) * 9631.7; return s - Math.floor(s); };
+const HC = camAt(0), GOLD = ROUTE_A.map(p => proj(HC, p)), tgt = Array.from({length:TM}, (_, m) => proj(HC, along(ROUTE_A, m / (TM - 1))));
+const TANGLE = Array.from({length:170}, (_, k) => { const c = [0, 1, 2, 3].map(j => [-140 + rnd(k, j) * 1360, 330 + rnd(k, j + 9) * 1340]);
+  return {col:["#3B8DF0", "#E5463C", "#3B8DF0", "#8FA3B8", "#E5463C"][k % 5], w:3 + rnd(k, 20) * 4, d:rnd(k, 30), pts:Array.from({length:TM}, (_, m) => { const u = m / (TM - 1), v = 1 - u; return [0, 1].map(d => v * v * v * c[0][d] + 3 * v * v * u * c[1][d] + 3 * v * u * u * c[2][d] + u * u * u * c[3][d]); })}; });
+const hookTip = t => 1 - eio(seg(t, B("hook") - .55, B("hook") + .15));
+function tangle(t){ tc.clearRect(0, 0, 1080, 1920); tc.lineCap = tc.lineJoin = "round"; const m0 = 1.45, m1 = 2.55;
+  for(const c of TANGLE){ const dr = eio(seg(t, c.d * .5, .55 + c.d * .5)), e = eio(seg(t, m0 + c.d * .35, m1 + c.d * .35)), n = Math.max(2, Math.round(TM * dr)); if(e >= 1) continue;
+    tc.globalAlpha = .78 * (1 - e * e); tc.strokeStyle = c.col; tc.lineWidth = c.w * (1 - e * .4); tc.beginPath();
+    for(let m = 0; m < n; m++){ const x = lerp(c.pts[m][0], tgt[m][0], e), y = lerp(c.pts[m][1], tgt[m][1], e); m ? tc.lineTo(x, y) : tc.moveTo(x, y); } tc.stroke(); }
+  const ga = seg(t, 1.9, 2.6), tip = hookTip(t), n = Math.max(2, Math.round(GOLD.length * tip)); if(ga <= 0 || tip <= .01) return;
+  for(const [w, a] of [[46, .22], [15, 1]]){ tc.globalAlpha = a * ga; tc.strokeStyle = "#FFC400"; tc.lineWidth = w; tc.beginPath(); for(let i = 0; i < n; i++) i ? tc.lineTo(GOLD[i][0], GOLD[i][1]) : tc.moveTo(GOLD[i][0], GOLD[i][1]); tc.stroke(); } tc.globalAlpha = 1; }
+// ===== de wereldbol =====
+const gc = $("globe").getContext("2d"), RAD = Math.PI / 180, GR = 420, GCX = 540, GCY = 450, TILT = 26 * RAD, HOME = [6.6, 45.3];
+const gproj = (lon0, lon, lat) => { const a = (lon - lon0) * RAD, b = lat * RAD, x = Math.cos(b) * Math.sin(a), y = Math.sin(b), z = Math.cos(b) * Math.cos(a); return [GCX + GR * x, GCY - GR * (y * Math.cos(TILT) - z * Math.sin(TILT)), y * Math.sin(TILT) + z * Math.cos(TILT)]; };
+const lonAt = t => lerp(150, -8, eo(seg(t, A("world") - .1, B("world") - .4)));
+function globe(lon0, show){
+  gc.clearRect(0, 0, 1080, 900); const g = gc.createRadialGradient(GCX - 130, GCY - 160, 40, GCX, GCY, GR); g.addColorStop(0, "#1D4C82"); g.addColorStop(1, "#0A1A2E"); gc.fillStyle = g; gc.beginPath(); gc.arc(GCX, GCY, GR, 0, 7); gc.fill();
+  const path = pts => { gc.beginPath(); let up = false; for(const [lo, la] of pts){ const p = gproj(lon0, lo, la); if(p[2] > 0){ up ? gc.lineTo(p[0], p[1]) : gc.moveTo(p[0], p[1]); up = true; } else up = false; } gc.stroke(); };
+  gc.strokeStyle = "rgba(255,255,255,.07)"; gc.lineWidth = 2;
+  for(let lo = -180; lo < 180; lo += 30) path(Array.from({length:37}, (_, k) => [lo, -90 + k * 5])); for(let la = -60; la <= 60; la += 30) path(Array.from({length:73}, (_, k) => [-180 + k * 5, la]));
+  gc.strokeStyle = "rgba(190,215,240,.55)"; gc.lineWidth = 2.2; gc.lineJoin = "round"; for(const c of COAST) path(c);
+  gc.strokeStyle = "rgba(255,255,255,.35)"; gc.lineWidth = 3; gc.beginPath(); gc.arc(GCX, GCY, GR, 0, 7); gc.stroke();
+  const n = Math.round(AREAS.length * show);
+  for(let i = 0; i < n; i++){ const q = AREAS[(i * 977) % AREAS.length], p = gproj(lon0, q[0], q[1]); if(p[2] <= 0) continue; gc.fillStyle = `rgba(255,196,0,${.35 + .65 * p[2]})`; gc.beginPath(); gc.arc(p[0], p[1], 1.8 + 1.8 * p[2], 0, 7); gc.fill(); }
+}
+// ===== tijdstippen binnen de scènes (tools/promo-music.py gebruikt dezelfde voor de geluidseffecten) =====
+const TAP = A("tap") + 1.35, routeU = t => eio(seg(t, TAP + .15, B("tap") - .5));
+const TOG = [1.3, 1.9, 2.5].map(o => A("prefs") + o), reroute = t => eio(seg(t, TOG[0] + .1, TOG[0] + 1.1));
+const flyU = t => eio(seg(t, A("fly") + .9, A("fly") + 2.3)), SUN0 = A("fly") + 2.0, sunU = t => eio(seg(t, SUN0 + .2, B("fly") - .2)), sunXY = t => { const u = sunU(t); return [lerp(170, 910, u), 640 - Math.sin(Math.PI * u) * 120]; };
+const youP = t => along(PISTES[4].pts, lerp(.1, .6, eio(seg(t, A("group") + .2, B("group") - .2)))), valU = t => eio(seg(t, A("last") + .6, B("last") - .5));
+// ===== de gouden stip: per scène [x, y, schaal, zichtbaarheid] =====
+const HERO = {
+  hook:  t => { const k = hookTip(t); return [...proj(HC, along(ROUTE_A, k)).slice(0, 2), 1, seg(t, B("hook") - .45, B("hook") - .2)]; },
+  tap:   t => [...pj(t, along(ROUTE_A, routeU(t))), lerp(1, .62, phoneK(t)), 1],
+  prefs: t => [...pj(t, mix(ROUTE_A[ROUTE_A.length - 1], ROUTE_B[ROUTE_B.length - 1], reroute(t))), .62, 1],
+  fly:   t => { const k = eio(seg(t, SUN0, SUN0 + .5)), p = pj(t, along(RT, t < A("fly") + .9 ? 1 : flyU(t))), s = sunXY(t); return [lerp(p[0], s[0], k), lerp(p[1], s[1], k), lerp(lerp(.62, 1, seg(t, A("fly"), A("fly") + 1)), 2.4, k), 1 - seg(k, .6, 1)]; },
+  watch: () => [540, 1420, 1, 0],
+  group: t => [...pj(t, youP(t)), 1, 0],
+  last:  t => [...pj(t, along(VALLEY, valU(t))), 1, 1],
+  sos:   () => [540, 650, 1, 0],
+  world: t => { const p = gproj(lonAt(t), ...HOME); return [p[0], p[1] + 470, .7, p[2] > 0 ? 1 : 0]; },
+  brand: () => [540, 670, 1, 0],
+};
+function heroAt(t){ let i = ORD.findIndex(id => t < B(id)); if(i < 0) i = ORD.length - 1; const id = ORD[i], cur = HERO[id](t), a = A(id), W = .42;
+  if(i > 0 && t < a + W){ const prev = HERO[ORD[i - 1]](a - .001), k = eio(seg(t, a, a + W)), arc = Math.sin(Math.PI * k), far = Math.hypot(prev[0] - cur[0], prev[1] - cur[1]) > 60;
+    return [lerp(prev[0], cur[0], k), lerp(prev[1], cur[1], k) - arc * (far ? 70 : 0), lerp(prev[2], cur[2], k) * (1 + arc * (far ? .25 : 0)), Math.max(lerp(prev[3], cur[3], k), far ? Math.min(1, arc * 2.2) : 0), far ? k : 1]; }
+  return [...cur, 1]; }
+const vis = (t, id) => Math.min(seg(t, A(id) - .04, A(id) + .26), 1 - seg(t, B(id) - .16, B(id) + .1));
+function scene(el, t, id){ const o = has(id) ? vis(t, id) : 0, inn = eo(seg(t, A(id) - .04, A(id) + .4)), out = seg(t, B(id) - .16, B(id) + .1); el.style.opacity = o; el.style.transform = `scale(${.86 + .14 * inn + out * .2})`; el.style.filter = out > 0 && out < 1 ? `blur(${out * 10}px)` : "none"; return o > 0; }
+const popAt = (el, u, a, base = "") => { const s = spring(seg(u, a, a + .7)); el.style.opacity = Math.min(1, s * 2.5); el.style.transform = `${base} translateY(${(1 - s) * 60}px) scale(${.8 + .2 * s})`; };
+let hlKey = "";
+function render(t){
+  $("grid").style.backgroundPosition = `0px ${t * 14}px`;
+  const uT = t - A("tap"), uP = t - A("prefs"), uF = t - A("fly"), uG = t - A("group"), uL = t - A("last"), uW = t - A("watch"), uO = t - A("sos"), uX = t - A("world");
+  // ----- opening -----
+  const Tg = $("tg"); Tg.style.opacity = t < B("hook") + .2 ? 1 : 0; if(t < B("hook") + .2) tangle(t);
+  // ----- de berg -----
+  const m1 = t < B("fly") + .15, m2 = has("group") && t > A("group") - .2 && t < B("last") + .15, Gl = $("gl");
+  if(m1 || m2){ const C = camAt(t), k = phoneK(t), su = sunU(t), inSun = seg(t, SUN0, SUN0 + .6) * (m1 ? 1 : 0), dusk = m2 ? seg(uL, 0, 1.6) * .85 : 0, flat = seg(C.pt, .62, .9);
+    const sa = lerp(-2.5, -.6, su), L = mix(mix([-.5, .42, .66], [Math.cos(sa) * .9, .25 + .1 * Math.sin(sa), .42], inSun), [.75, .3, .34], dusk);
+    const rr = has("prefs") ? reroute(t) : 0, fly = t >= A("fly") + .9 && m1, gone = m1 ? seg(t, SUN0, SUN0 + .5) : 1;
+    MTN.draw(C, {light:L, warm:inSun * (.45 + .55 * Math.sin(Math.PI * su)) + dusk * .25, dusk, flat, draw:2, black:1 - .85 * seg(uP, 1.4, 2.0) * (1 - seg(uF, .3, 1.2)), lifts:1,
+      a:[fly ? (has("prefs") ? 0 : flyU(t)) : (t < TAP ? 0 : routeU(t)), (1 - rr) * (1 - gone)], b:[fly ? flyU(t) : lerp(SPLIT, 1, rr), (has("prefs") && (rr > 0 || fly) ? 1 : 0) * (1 - gone)], valley:m2 ? valU(t) : 0, trees:1});
+    const R = SCR.map((v, i) => lerp(FULL[i], v, k)), exit = m1 ? seg(t, B("fly") - .22, B("fly") + .12) : seg(t, B("last") - .2, B("last") + .12), enter = m1 ? seg(t, B("hook") - .75, B("hook") - .1) : seg(t, A("group") - .05, A("group") + .35);
+    Gl.style.opacity = enter * (1 - exit); Gl.style.transform = `scale(${1 + exit * .7 + (m2 ? (1 - eo(enter)) * .25 : 0)})`; Gl.style.transformOrigin = "540px 1000px"; Gl.style.filter = exit > 0 ? `blur(${exit * 14}px)` : "none";
+    Gl.style.clipPath = k > .001 ? `inset(${R[1]}px ${1080 - R[0] - R[2]}px ${1920 - R[1] - R[3]}px ${R[0]}px round ${R[4]}px)` : "none";
+    for(const id of ["mapbg", "chrome"]){ const e = $(id); e.style.left = R[0] + "px"; e.style.top = R[1] + "px"; e.style.width = R[2] + "px"; e.style.height = R[3] + "px"; e.style.borderRadius = (id === "chrome" ? R[4] + 16 : R[4]) + "px"; }
+    $("chrome").style.left = R[0] - 16 + "px"; $("chrome").style.top = R[1] - 16 + "px"; $("mapbg").style.opacity = seg(k, .6, .92); $("chrome").style.opacity = seg(k, .55, .9); $("ui").style.opacity = seg(k, .75, 1);
+    // de app in het scherm
+    const planned = seg(t, TAP + .25, TAP + .6), set = has("prefs") ? eio(seg(uP, .15, .75)) * (1 - eio(seg(uF, 0, .45))) : 0, tp = seg(t, TAP - .1, TAP + .12), tr = seg(t, TAP, TAP + .5);
+    $("sh0").style.opacity = 1 - planned; $("sh1").style.opacity = planned; $("sh0").style.transform = $("sh1").style.transform = `translateY(${(1 - eo(seg(uT, .5, 1.0))) * 360 + set * 60}px)`; $("sh2").style.transform = `translateY(${(1 - set) * 660}px)`;
+    $("sh0").querySelector(".btn").style.transform = `scale(${1 - .06 * Math.sin(Math.PI * tp)})`; $("tapR").style.opacity = tr > 0 && tr < 1 ? 1 - tr : 0; $("tapR").style.transform = `scale(${.5 + tr * 1.8})`;
+    $("s1t").textContent = "3 h 39"; $("s1s").textContent = `${count(t, TAP + .3, .8, 12)} runs · ${count(t, TAP + .4, .8, 13)} lifts · ${count(t, TAP + .5, .8, 29.2, 1)} km`;
+    $("lvlSel").style.transform = `translateX(${eio(seg(uP, .85, 1.15)) * 182}px)`; togs.forEach((g, i) => { const q = eio(seg(t, TOG[i], TOG[i] + .2)); g.style.background = `rgb(${mix([201, 211, 222], [34, 181, 115], q).map(Math.round)})`; g.firstChild.style.transform = `translateX(${q * 42}px)`; });
+  } else { Gl.style.opacity = 0; for(const id of ["mapbg", "chrome", "ui", "tapR"]) $(id).style.opacity = 0; }
+  // 3D-vlucht en zon
+  const sg = $("sunGlow"), sOn = Math.min(seg(t, SUN0 + .3, SUN0 + .6), 1 - seg(t, B("fly") - .22, B("fly") + .05)), sxy = sunXY(t); sg.style.opacity = sOn; sg.style.transform = `translate(${sxy[0]}px,${sxy[1]}px) scale(${.5 + .5 * sOn})`;
+  if(scene($("oFly"), t, "fly")){ popAt($("flyP"), uF, 1.0); $("flyP").style.opacity *= 1 - seg(t, SUN0 - .1, SUN0 + .2); const mn = Math.round(lerp(540, 930, sunU(t)) / 5) * 5; $("clock").textContent = String(Math.floor(mn / 60)).padStart(2, "0") + ":" + String(mn % 60).padStart(2, "0"); popAt($("clock"), t - SUN0, .25); popAt($("sunny"), t - SUN0, .9); }
+  // de groep
+  if(scene($("oGroup"), t, "group")){ const C = camAt(t), mv = eio(seg(uG, .2, B("group") - A("group") - .2));
+    [[PISTES[0].pts, .2, .7], [PISTES[5].pts, .15, .7], [PISTES[3].pts, .2, .8], [PISTES[4].pts, .1, .6]].forEach(([pts, a, b], i) => { const p = proj(C, along(pts, lerp(a, b, mv))), s = spring(seg(uG, (i === 3 ? .38 : .15) + i * .1, (i === 3 ? 1.0 : .85) + i * .1)); $("av" + i).style.opacity = Math.min(1, s * 2); $("av" + i).style.transform = `translate(${p[0]}px,${p[1]}px) scale(${s})`; });
+    const bu = spring(seg(uG, .9, 1.5)); $("bub").style.opacity = Math.min(1, bu * 2); $("bub").style.transform = `scale(${bu})`;
+    [[690, 1408], [778, 1408], [866, 1408]].forEach(([x, y], i) => { const s = spring(seg(uG, 1.5 + i * .2, 2.0 + i * .2)); $("ok" + i).style.opacity = Math.min(1, s * 2); $("ok" + i).style.transform = `translate(${x}px,${y}px) scale(${s})`; }); }
+  // de laatste lift
+  if(scene($("oLast"), t, "last")){ popAt($("lastC"), uL, .35); const lm = uL > 2.4 ? 24 : 25; $("lastT").textContent = $("lastN").textContent = lm; $("lastR").style.strokeDashoffset = 1 - (25 - Math.max(0, uL - .4) * .5) / 60 * 2.2;
+    flakes.forEach((f, i) => { const sp = 120 + (i * 53) % 140, y = ((i * 211) % 1300 + t * sp) % 1300, x = (i * 137.5) % 1080 + Math.sin(t * 1.3 + i) * 26, s = .6 + ((i * 29) % 10) / 8; f.style.transform = `translate(${x}px,${380 + y}px) scale(${s})`; f.style.opacity = .8 * seg(uL, 0, .8) * Math.min(1, y / 120) * (1 - seg(y, 1100, 1300)); }); }
+  // ----- navigatie en de Watch -----
+  if(scene($("sWatch"), t, "watch")){ const bend = eio(seg(t, TR - .1, TR + 1.1)), row = q => { const qq = q * q; return [540 + bend * (1 - q) * (1 - q) * 470, 740 + 760 * qq, lerp(44, 470, qq), qq]; }, Lp = [], Rp = [], GL = [], GR2 = [];
+    for(let k = 0; k <= 24; k++){ const [cx, y, hw, qq] = row(k / 24), gw = lerp(7, 40, qq); Lp.push(`${cx - hw},${y}`); Rp.unshift(`${cx + hw},${y}`); GL.push(`${cx - gw},${y}`); GR2.unshift(`${cx + gw},${y}`); }
+    $("piste").setAttribute("points", [...Lp, ...Rp].join(" ")); $("gold").setAttribute("points", [...GL, ...GR2].join(" "));
+    trees.map((g, i) => [g, i, ((i / trees.length) + uW * .26 + 1) % 1]).sort((a, b) => a[2] - b[2]).forEach(([g, i, p]) => { const [cx, y, hw, qq] = row(p), sc = .12 + 1.05 * qq, side = i % 2 ? 1 : -1;
+      g.setAttribute("transform", `translate(${cx + side * (hw + 70 * sc + ((i * 37) % 60) * sc)} ${y}) scale(${sc})`); g.style.opacity = Math.min(1, p * 8) * (1 - seg(p, .9, 1)); $("trees").appendChild(g); });
+    $("navMe").setAttribute("transform", `translate(540 1420) rotate(${Math.sin(Math.PI * seg(t, TR, TR + 1.3)) * 16})`);
+    const m = Math.round((420 - Math.max(0, uW - .3) * 110) / 10) * 10; $("navM").textContent = t >= TR - .1 ? "Now" : Math.max(30, m) + " m"; popAt($("navCard"), uW, .15);
+    const wIn = WL[0].b - .5, right = t >= TR - .45, left = !right && t >= TL - .45, taps = [...(TL < 1e5 ? LEFT.map(o => TL + o) : []), ...RIGHT.map(o => TR + o)]; let hit = 0; for(const x of taps){ const k = (t - x) / .13; if(k > 0 && k < 1) hit = Math.sin(Math.PI * k); }
+    const wi = spring(seg(t, wIn, wIn + .8)), flip = Math.max(Math.sin(Math.PI * seg(t, TR - .6, TR - .3)), Math.sin(Math.PI * seg(t, TL - .6, TL - .3))), Wt = $("watch");
+    $("navW").firstChild.style.filter = `brightness(${1 - .25 * Math.min(1, wi)})`;
+    Wt.style.transform = `translate(${hit * (right ? 16 : -16)}px,${(1 - wi) * 700}px) rotate(${hit * (right ? 1.8 : -1.8) + Math.sin(uW * .9) * 1.2}deg) scale(${.84 + hit * .03})`; Wt.style.opacity = wi > 0 ? 1 : 0;
+    $("wArr").setAttribute("transform", right ? "translate(200 0) scale(-1 1)" : ""); $("wArr").style.opacity = right || left ? 1 : 0; $("wUp").style.opacity = right || left ? 0 : 1; $("wTxt").textContent = right ? "Right" : left ? "Left" : $("navM").textContent;
+    Wt.querySelector(".scr").style.filter = `brightness(${1 - flip * .7 + hit * .3})`; Wt.querySelector(".scr u").style.transform = `translateX(${(t - wIn - .6) * 170}px)`;
+    const cur = right ? RIGHT.map(o => TR + o) : LEFT.map(o => TL + o);
+    rings.forEach((r, i) => { const x = cur[i], u = x == null ? 0 : seg(t, x, x + .5); r.style.opacity = u > 0 && u < 1 ? 1 - u : 0; r.style.transform = `scale(${.88 + u * .45})`; });
+    $("pat").innerHTML = (right ? [0, 1, 2] : [0, 1, "g", 2, 3]).map(k => k === "g" ? '<i class="gap"></i>' : `<i style="background:${t >= cur[k] ? "#FFC400" : ""};transform:scale(${1 + .5 * (1 - seg(t, cur[k], cur[k] + .25)) * (t >= cur[k])})"></i>`).join(""); $("pat").style.opacity = right || left ? 1 : 0; }
+  // ----- SOS -----
+  if(scene($("sSos"), t, "sos")){ const sb = spring(seg(uO, .05, .7)), press = Math.sin(Math.PI * seg(uO, 1.0, 1.25));
+    $("sosB").style.transform = `scale(${sb * (1 + .04 * Math.sin(uO * 6.3)) - press * .1})`; $("sosB").style.opacity = Math.min(1, sb * 2);
+    srings.forEach((r, i) => { const u = (((uO - .3 - i * .5) / 1.5) % 1 + 1) % 1; r.style.opacity = uO > .3 + i * .5 ? (1 - u) * .8 : 0; r.style.transform = `scale(${1 + u * .9})`; });
+    popAt($("sosC"), uO, 1.1); const lk = eo(seg(uO, 1.2, 2.0)); $("lat").textContent = (45.3272 * lk).toFixed(4) + "° N"; $("lon").textContent = (6.5803 * lk).toFixed(4) + "° E"; }
+  // ----- de wereld, die krimpt tot het pictogram -----
+  const Gb = $("globe"), BR = A("brand"), wIn = has("world") ? eo(seg(uX, -.04, .45)) : 0, sh = has("world") ? eio(seg(t, BR - .1, BR + .55)) : 1;
+  if(has("world") && t > A("world") - .1 && t < BR + .6){ globe(lonAt(t), eo(seg(uX, .1, 2.2))); Gb.style.opacity = wIn * (1 - seg(sh, .75, 1)); Gb.style.transformOrigin = "540px 450px"; Gb.style.transform = `translateY(${sh * -250}px) scale(${(.8 + .2 * wIn) * lerp(1, .36, sh)})`; } else Gb.style.opacity = 0;
+  // ----- de kop: de woorden komen op de stem binnen -----
+  let line = null, ls = null; for(const s of V.scenes) for(const l of s.lines) if(t >= l.a - .1) { line = l; ls = s; }
+  const Hl = $("hl");
+  if(line){ const words = line.show.split(" "), tot = words.join("").length, d = line.b - line.a; let acc = 0; const at = words.map(w => { const x = line.a + d * acc / tot; acc += w.length; return x; });
+    const nxt = V.scenes.flatMap(s => s.lines).find(l => l.a > line.a), end = Math.min(nxt ? nxt.a - .12 : DUR, ls.id === "brand" ? line.b + .2 : 1e9), key = line.a + ""; if(key !== hlKey){ hlKey = key; Hl.innerHTML = words.map(() => "<i></i>").join(""); }
+    [...Hl.children].forEach((el, i) => { const w = words[i], num = /^[\d,]+$/.test(w), u = seg(t, at[i] - .05, at[i] + .22), on = t >= at[i] && t < (at[i + 1] || line.b) + .05;
+      el.textContent = num ? count(t, at[i] - .05, Math.max(.5, (at[i + 1] || line.b) - at[i]), +w.replace(/,/g, "")) : w; el.style.opacity = u; el.style.transform = `translateY(${(1 - eo(u)) * 26}px)`; el.style.color = on || num ? "#FFC400" : "#fff"; });
+    Hl.style.opacity = 1 - seg(t, end - .2, end); } else Hl.style.opacity = 0;
+  $("segs").style.opacity = seg(t, B("hook") - .2, B("hook") + .2) * (1 - seg(t, BR - .3, BR)); segU.forEach((s, k) => s.style.width = clamp((t - A(FEAT[k])) / (B(FEAT[k]) - A(FEAT[k]))) * 100 + "%");
+  // ----- de gouden stip -----
+  const [hx, hy, hs, ha, hk] = heroAt(t), H = $("hero"); H.style.opacity = ha; H.style.transform = `translate(${hx}px,${hy}px) scale(${hs})`;
+  ghosts.forEach((g, i) => { if(hk >= 1 || hk <= 0){ g.style.opacity = 0; return; } const p = heroAt(t - (i + 1) * .022); g.style.opacity = p[4] < 1 ? ha * (.5 - i * .065) : 0; g.style.transform = `translate(${p[0]}px,${p[1]}px) scale(${p[2] * (1 - i * .1)})`; });
+  // ----- het merk -----
+  const Br = $("brand"), bu = seg(t, BR + .3, BR + .85); Br.style.opacity = t >= BR ? 1 : 0;
+  Br.querySelector("img").style.opacity = Math.min(1, bu * 2.5); Br.querySelector("img").style.transform = `scale(${.5 + .5 * spring(bu)})`;
+  const bb = Br.querySelector("b"), b2 = eo(seg(t, BR + .5, BR + 1.05)); bb.style.opacity = b2; bb.style.letterSpacing = lerp(26, -5, b2) + "px"; Br.querySelector("span").style.opacity = seg(t, BR + .85, BR + 1.2);
+  [...Br.querySelectorAll("p i")].forEach((c, k) => popAt(c, t, BR + 1.3 + k * .15));
+  $("veil").style.opacity = Math.max(1 - seg(t, 0, .3), seg(t, DUR - .35, DUR - .02));
+}
+boot(DUR, render);
+</script>
+</body>
+</html>
