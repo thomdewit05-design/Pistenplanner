@@ -96,10 +96,10 @@ zwaai = lambda t: (lambda i: .20 * math.exp(-max(0, t - STOPT) * .55) * sin((t -
 def o1():
     dal(); zon(*AVOND[:2]); lw = lambda s: .9 * sin((s - 58) / 9.) * (1 - seg(s, 84, 98)); ik, P3, pl, zz, at, hd, ht, _, S1, _ = basis([0, 1.8, 2.6, 3.95, 4.1], [11.4, 11.4, 10., 0., 0], 66.6, lw, lambda t: 18. + 8. * sm(seg(t, 2.6, 3.8)) + 72 * sm(seg(t, 4.75, 5.05)) * (1 - sm(seg(t, 5.75, 6.05))) + 12 * sm(seg(t, 5.8, 6.2)))
     A = station(pl, zz, hd); licht_(*AVOND); print("stop", S1, flush=True); rood = mens(RD, "#20242B", "#F2F4F6", los=(-1,)); sta = mens(RD, "#20242B", "#F2F4F6", True, (1, -1), "wa"); R0 = A["xy"](-6.3, -1.15); TR = 3.55; rn = lambda t: 73.2 + 11.6 * t - max(0, t - 2.35) ** 2 * 4.83; r_e = rn(TR)
-    def pr(t): s = rn(min(t, TR)); k = sm(seg(s, r_e - 14, r_e)); a = pl(s, .55 * sin(s / 7.5) - .25); e = (R0[0] + cos(A["hl"]) * (s - r_e), R0[1] + sin(A["hl"]) * (s - r_e)); x, y = mix(a[0], e[0], k), mix(a[1], e[1], k); return x, y, zz(x, y)
+    def pr(t): s = rn(min(t, TR)); k = sm(seg(s, r_e - 24, r_e)); a = pl(s, .45 * sin(s / 7.5) * (1 - seg(s, r_e - 24, r_e - 8)) - .25); e = (R0[0] + cos(A["hl"]) * (s - r_e), R0[1] + sin(A["hl"]) * (s - r_e)); x, y = mix(a[0], e[0], k), mix(a[1], e[1], k); return x, y, zz(x, y)
     KP = A["K"] @ V((0, 0, A["kz"] - .62)); MID = A["M0"] @ V((0, .9, 3.4)); donker(); DP = T_(R0[0], R0[1], zz(*R0) - 3.)
     def blik(t, eye, h):
-        r = pr(t); yw = mix(h, naar(eye, r), .6 * (1 - seg(t, 2.6, 3.3))); yw = mix(yw, naar(eye, MID), seg(t, 2.6, 3.4) * (1 - seg(t, 4.75, 5.))); hk = lambda p: -math.atan2(p.z - eye.z, math.hypot(p.x - eye.x, p.y - eye.y)); kk = sm(seg(t, 4.75, 5.05)) * (1 - sm(seg(t, 5.75, 6.1))); ff = sm(seg(t, 5.75, 6.1)); fp = V((R0[0], R0[1], zz(*R0) + 1.75)); yw = mix(yw, naar(eye, KP), kk); yw = mix(yw, naar(eye, fp) + .10, ff); neer = mix(.13, -.02, seg(t, 2.6, 3.6)); neer = mix(mix(neer, hk(KP) - .045, kk), hk(fp) - .05, ff); return yw, neer + .03 * bol(t, 4.0, .12), 0.
+        r = pr(t); yw = mix(h, naar(eye, r), .6 * (1 - seg(t, 2.6, 3.3))); yw = mix(yw, naar(eye, MID), seg(t, 2.6, 3.4) * (1 - seg(t, 4.75, 5.))); hk = lambda p: -math.atan2(p.z - eye.z, math.hypot(p.x - eye.x, p.y - eye.y)); kk = sm(seg(t, 4.75, 5.05)) * (1 - sm(seg(t, 5.75, 6.1))); ff = sm(seg(t, 5.75, 6.1)); fp = V((R0[0], R0[1], zz(*R0) + 1.75)); yw = mix(yw, naar(eye, KP) + .03, kk); yw = mix(yw, naar(eye, fp) + .10, ff); neer = mix(.13, -.02, seg(t, 2.6, 3.6)); neer = mix(mix(neer, hk(KP) - .045, kk), hk(fp) - .05, ff); return yw, neer + .03 * bol(t, 4.0, .12), 0.
     def go(t):
         ik(t, blik); A["lift"](kabel(t), zwaai(t)); A["klok"](31.); A["boom"](eo((t - 3.95) / .55) + .05 * bol(t, 4.6, .08)); A["lamp"]([(1. if t < 4.12 + .13 * i else 0.) * (1 - .5 * bol(t, 4.0, .06)) for i in range(6)], 1. if t < 5.0 else 0.)
         if t < TR + .1: rijd(rood, pr, t, lambda q: Ry(mix(1.75, -.05 + .22 * sin(t * 11), 1 - seg(t, 2.2, 2.7))) @ Rx(-.12)); zet(sta, DP)
@@ -110,7 +110,7 @@ def o1():
 def ok():
     dal(); zon(*AVOND[:2]); ik, P3, pl, zz, at, hd, ht, _, S1, _ = basis([0, 1.8, 2.6, 3.95, 4.1], [11.4, 11.4, 10., 0., 0], 66.6, lambda s: .9 * sin((s - 58) / 9.) * (1 - seg(s, 84, 98)), lambda t: 98.); A = station(pl, zz, hd); donker(); KP = A["K"] @ V((0, 0, A["kz"] - .62))
     def go(t):
-        ik(9., lambda q, eye, h: (naar(eye, KP), -math.atan2(KP.z - eye.z, math.hypot(KP.x - eye.x, KP.y - eye.y)) - .045, .02 * sin(t * 9)), None); k = sm(seg(t, .12, 1.22)); mengl(AVOND, NA, k); A["klok"](31. - 31. * k); A["lift"](kabel(9.) - 26 * k * k, lambda i: .10 * sin(t * 6 + i) * sin(pi * k)); A["boom"](1 - sm(seg(t, .3, .7))); A["lamp"]([1. if t > .3 + .1 * i else 0. for i in range(6)], 1. if t > .4 else 0.)
+        ik(9., lambda q, eye, h: (naar(eye, KP) + .03, -math.atan2(KP.z - eye.z, math.hypot(KP.x - eye.x, KP.y - eye.y)) - .045, .02 * sin(t * 9)), None); k = sm(seg(t, .12, 1.22)); mengl(AVOND, NA, k); A["klok"](31. - 31. * k); A["lift"](kabel(9.) - 26 * k * k, lambda i: .10 * sin(t * 6 + i) * sin(pi * k)); A["boom"](1 - sm(seg(t, .3, .7))); A["lamp"]([1. if t > .3 + .1 * i else 0. for i in range(6)], 1. if t > .4 else 0.)
     return go
 # ---------------------------------------------------------------- deel 2: op tijd naar de lift
 def o2():
