@@ -26,8 +26,8 @@ add(whoosh(1.1, .75, .22, 300, 3000), 8.40, .34, 0, .1); add(puls(.25, 700, 8000
 for i in range(9): add(puls(.05, 1500, 9000, 60), 9.26 + i * .055, .10, (-1) ** i * .2, .05)
 add(boom(.9), 10.10, .30, 0, .3); add(puls(.12, 300, 2500, 25), 10.12, .25, .2, .2)                                         # schrik
 for i in range(10): add(kick(), 10.8 + i * .14, .07 + .018 * i, 0, .1)                                                      # tromgeroffel
-x = T(.62); add(norm(np.sin(2 * np.pi * np.cumsum(620 - 260 * x / .62 + 25 * np.sin(x * 60)) / SR) * (.6 + .4 * np.sign(np.sin(x * 210)))) * env(.62, .1, .1), 12.2, .07, .3, .2)
-add(boom(1.2), 12.82, .75, 0, .15); add(puls(.7, 200, 4500, 8), 12.82, .48, 0, .1); add(puls(.3, 900, 3500, 16), 12.80, .22, .2, .3)
+x = T(.62); add(norm(np.sin(2 * np.pi * np.cumsum(620 - 260 * x / .62 + 25 * np.sin(x * 60)) / SR) * (.6 + .4 * np.sign(np.sin(x * 210)))) * env(.62, .1, .1), 11.92, .07, .3, .2)
+add(boom(1.2), 12.54, .75, 0, .15); add(puls(.7, 200, 4500, 8), 12.54, .48, 0, .1); add(puls(.3, 900, 3500, 16), 12.52, .22, .2, .3)
 add(whoosh(.35, .2, .07, 300, 2500), 14.0, .16, 0, .05)
 gr = np.interp(t, [15.38, 15.4, 17.58, 17.6, 24.38, 24.4, 26, 28], [0, 1, 1, 0, 0, .8, .5, .3])                                # terras en pruttelende pan
 for a in np.r_[15.42 + np.cumsum(rng.exponential(.085, 23)), 24.42 + np.cumsum(rng.exponential(.09, 34))]:
