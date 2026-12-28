@@ -4,6 +4,19 @@ Klaar om te plakken. Instagram staat maximaal 5 hashtags toe: gebruik daar de ee
 
 ## De 3D-films (nieuwste eerst)
 
+### I know a good place (grappige POV, deel 4)
+Bestand: `skipilot-promo-lunch-en-final.mp4`
+
+```
+"I know a good place!" It was a good place. In 1987. 🫠
+
+Add a lunch stop in Skipilot: pick your time and it finds a hut on or near your route. It can't see if the hut is open, so check that first. Free on the App Store.
+
+Tag the friend who always knows a good place 👇
+
+#skiing #skitok #skihumor #pov #skipilot
+```
+
 ### One more run (grappige POV, deel 3)
 Bestand: `skipilot-promo-onemore-en-final.mp4`
 
