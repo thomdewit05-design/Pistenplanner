@@ -25,7 +25,7 @@ for a in (.35, .95, 1.35, 1.85, 2.3): add(puls(.22, 1400, 9000, 14), 6.2 + a, .1
 add(whoosh(1.1, .75, .22, 300, 3000), 8.40, .34, 0, .1); add(puls(.25, 700, 8000, 18), 9.17, .45, 0, .05)
 for i in range(9): add(puls(.05, 1500, 9000, 60), 9.26 + i * .055, .10, (-1) ** i * .2, .05)
 add(boom(.9), 10.10, .30, 0, .3); add(puls(.12, 300, 2500, 25), 10.12, .25, .2, .2)                                         # schrik
-for i in range(10): add(kick(), 10.8 + i * .14, .10 + .028 * i, 0, .1)                                                      # tromgeroffel
+for i in range(10): add(kick(), 10.8 + i * .14, .07 + .018 * i, 0, .1)                                                      # tromgeroffel
 x = T(.62); add(norm(np.sin(2 * np.pi * np.cumsum(620 - 260 * x / .62 + 25 * np.sin(x * 60)) / SR) * (.6 + .4 * np.sign(np.sin(x * 210)))) * env(.62, .1, .1), 12.2, .07, .3, .2)
 add(boom(1.2), 12.82, .75, 0, .15); add(puls(.7, 200, 4500, 8), 12.82, .48, 0, .1); add(puls(.3, 900, 3500, 16), 12.80, .22, .2, .3)
 add(whoosh(.35, .2, .07, 300, 2500), 14.0, .16, 0, .05)
@@ -50,7 +50,7 @@ E = 25.3; add(pad([38, 50, 57, 62, 66, 69], 1.2, 1500, 1200, .1, .5), 24.4, .40,
 for i, m in enumerate((74, 78, 81, 86)): add(bell(m, 2.2), E + .40 + i * B / 2, .14, -.4 + .26 * i, .9)
 # ---------------------------------------------------------------- de muziek zakt weg als er iemand praat, daarna de stemmen
 g = np.ones(len(dry))
-for w, a, b, _ in LIJN: g = np.minimum(g, 1 - (.55 if w == "verteller" else .35) * np.clip(np.minimum((np.arange(len(g)) / SR - a + .12) / .12, (b + .18 - np.arange(len(g)) / SR) / .18), 0, 1))
+for w, a, b, _ in LIJN: g = np.minimum(g, 1 - (.70 if w == "verteller" else .35) * np.clip(np.minimum((np.arange(len(g)) / SR - a + .12) / .12, (b + .18 - np.arange(len(g)) / SR) / .18), 0, 1))
 for q in (dry, wet, pump): q *= g[:, None]
 FM = dict(a=(740, 1150, 2500), e=(520, 1800, 2520), i=(310, 2200, 2950), o=(540, 860, 2450), u=(330, 900, 2250), m=(260, 980, 2100)); WIE = dict(verteller=(98, 1.0, .20, .62, -.05), rood=(205, 1.16, .07, .58, .1), marmot=(132, 1.45, .12, .60, .35))
 def stem(w, a, b, tx):
