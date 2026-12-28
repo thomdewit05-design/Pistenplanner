@@ -10,7 +10,7 @@ Bestand: `skipilot-promo-onemore-en-final.mp4`
 ```
 "One more run!" It was not one more run. 🫠
 
-Skipilot gives you a heads-up before the last lift and gets you a route back. You set the closing time, so check it with the resort. Free on the App Store.
+Record your day with Skipilot and get a heads-up 30 minutes before the last lift, plus a route back. You set the closing time, so check it at the resort. Free on the App Store.
 
 Tag the friend who always wants one more run 👇
 
