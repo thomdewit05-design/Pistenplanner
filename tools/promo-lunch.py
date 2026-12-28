@@ -12,7 +12,7 @@ SS = 118.; ZON = (128, 33, "#FFF0D8", 4.0, .095); P_ = lambda *a: [np.array(q, f
 def leeg():                                                 # decor van de andere films weg
     for o in list(bpy.data.objects):
         if o.name.split(".")[0] in ("lift", "stoel", "stoelen", "zitters", "wijzer", "rand", "bord", "tekst", "palen3"): bpy.data.objects.remove(o)
-def mist(kl="#A3B0BF", st=1.):                              # mist over alles heen, alleen voor de camera; dichtheid via setv("mist")
+def mist(kl="#98A8BC", st=1.):                              # mist over alles heen, alleen voor de camera; dichtheid via setv("mist")
     c = lin(kl)
     for m in list(bpy.data.materials):
         n = NT.__new__(NT); n.m = m; n.t = m.node_tree; out = next(x for x in n.t.nodes if x.type == "OUTPUT_MATERIAL")
@@ -66,7 +66,7 @@ def hut(pl, zz, hd, dicht):
 def zitter(jk, tr, hl, arms=None, st=.022, sneeuw=False):   # iemand op een bank: kijkt langs +x, zitvlak op z = .46
     arms = arms or [((.10, .31, .84), (.38, .20, .84)), ((.10, -.31, .84), (.38, -.20, .84))]; bb = ((-.4, .8), (-.6, .6), (-.05, 1.7)); mt = lambda n, c, ro=.7: fl("z-" + n, c, ro); kr = lambda G: .007 * np.sin(G[..., 2] * 42 + 5 * np.sin(G[..., 1] * 9)); o = []
     legs = [(P_((-.02, .10 * q, .56), (.42, .13 * q, .56), (.46, .14 * q, .12)), (.125, .100, .075)) for q in (1, -1)]; body = [(P_((-.03, .05 * q, .60), (0, .05 * q, .82), (.02, .05 * q, 1.06)), (.150, .150, .142)) for q in (1, -1)] + [(P_((.02, .15, 1.09), (.02, -.15, 1.09)), (.088, .088)), (P_((.03, 0, 1.12), (.05, 0, 1.24)), (.10, .085))] + [(P_((.02, .18 * q, 1.10), e, h), (.080, .067, .052)) for q, (e, h) in zip((1, -1), arms)]
-    zw = [(P_((.44, .14 * q, .07), (.60, .14 * q, .06), (.46, .14 * q, .26)), (.062, .056, .069)) for q in (1, -1)] + [(P_(h, np.array(h) + (.05, 0, .01)), (.056, .050)) for e, h in arms]; parts = [("broek", legs, tr, kr), ("jas", body, jk, kr), ("zwart", zw, "#15171B", None), ("helm", [(P_((.03, 0, 1.40), (.06, 0, 1.43)), (.128, .126))], hl, None), ("huid", [(P_((.075, 0, 1.325), (.100, 0, 1.345)), (.078, .078)), (P_((.150, 0, 1.345), (.185, 0, 1.335)), (.020, .021))], "#D9A07C", None)]
+    zw = [(P_((.44, .14 * q, .07), (.60, .14 * q, .06), (.46, .14 * q, .26)), (.062, .056, .069)) for q in (1, -1)] + [(P_(h, np.array(h) + (.05, 0, .01)), (.056, .050)) for e, h in arms]; parts = [("broek", legs, tr, kr), ("jas", body, jk, kr), ("zwart", zw, "#15171B", None), ("helm", [(P_((.03, 0, 1.40), (.06, 0, 1.43)), (.128, .126))], hl, None), ("huid", [(P_((.075, 0, 1.325), (.100, 0, 1.345)), (.078, .078)), (P_((.150, 0, 1.345), (.185, 0, 1.335)), (.015, .014))], "#D9A07C", None)]
     for nm, pr, c, nz in parts:
         v, f = sdf_mesh(pr, bb, st, .03, nz); o.append(mesh("zit", v, f, mt(nm, c)))
         if sneeuw and nm in ("jas", "helm"):                # laag sneeuw die de vorm volgt: boven op helm, schouders en armen, en in vlekken op de borst
@@ -84,8 +84,8 @@ def h1():
     ik, P3, pl, zz, at, hd, ht, _, S1, _ = basis([0, 1.4, 2.6, 4.5, 4.7], [11., 11., 8.6, 0, 0], SS - 43.8, lw, lambda t: 18. + 5. * sm(seg(t, 2.6, 4.2)) + 34 * pan(t) + 9 * sm(seg(t, 5.4, 5.8))); A = hut(pl, zz, hd, True); licht_(118, 34, "#E9EEF5", .55, .17); print("stop", S1, flush=True); M0 = A["M0"]
     rood = mens(RD, "#20242B", "#F2F4F6", los=(-1,)); sta = mens(RD, "#20242B", "#F2F4F6", True, (1, -1), "wa"); RX, RY = -1.62, -1.75; R0 = A["xy"](RX, RY); z0 = zz(*R0); TR = 4.0; rn = lambda t: SS - 39.2 + 11.4 * t - max(0, t - 2.6) ** 2 * 4.07; r_e = rn(TR)
     def pr(t): s = rn(min(t, TR)); k = zs(seg(s, r_e - 34, r_e)); a = pl(s, .5 * sin(s / 7.5) - .25); e = (R0[0] + cos(A["hl"]) * (s - r_e), R0[1] + sin(A["hl"]) * (s - r_e)); x, y = mix(a[0], e[0], k), mix(a[1], e[1], k); return x, y, zz(x, y)
-    vr = vriend(); sx, sy = np.meshgrid(np.linspace(-1.05, 1.05, 26), np.linspace(-1.6, 1.6, 40), indexing="ij"); e_ = np.minimum(1, np.minimum((1.05 - np.abs(sx)) / .3, (1.6 - np.abs(sy)) / .35)); zp = .34 * np.maximum(0, e_) ** .5 * (.75 + .5 * fbm(sx * 1.6 + 3, sy * 1.6, 9, 3)); pv = np.vstack([np.stack([sx, sy, zp], -1).reshape(-1, 3), np.stack([sx, sy, -.03 + 0 * sx], -1).reshape(-1, 3)]); pf = quads(26, 40); plak = A["snw"]("plak", (pv, np.vstack([pf, pf[:, ::-1] + 1040])))
-    hp = lathe([(.001, .62), (.35, .56), (.62, .40), (.86, .16), (1.25, -.05)], 40); hv = hp[0] * (1 + .30 * (fbm(hp[0][:, 0] * 2 + 9, hp[0][:, 1] * 2, 4, 3) - .5))[:, None]; hoop = A["snw"]("hoop", (hv, hp[1])); rn_, sp = spatten(2400, 31, .010, .075); mist(); DP = T_(R0[0], R0[1], z0 - 4.); FR = V((R0[0], R0[1], z0 + 1.35)); MID = M0 @ V((-.5, -.2, 1.9)); BD = A["bord"]; donker()
+    vr = vriend(); sx, sy = np.meshgrid(np.linspace(-1.05, 1.05, 26), np.linspace(-1.6, 1.6, 40), indexing="ij"); e_ = np.minimum(1, np.minimum((1.05 - np.abs(sx)) / .3, (1.6 - np.abs(sy)) / .35)); zp = .50 * np.maximum(0, e_) ** .5 * (.75 + .5 * fbm(sx * 1.6 + 3, sy * 1.6, 9, 3)); pv = np.vstack([np.stack([sx, sy, zp], -1).reshape(-1, 3), np.stack([sx, sy, -.03 + 0 * sx], -1).reshape(-1, 3)]); pf = quads(26, 40); plak = A["snw"]("plak", (pv, np.vstack([pf, pf[:, ::-1] + 1040])))
+    hp = lathe([(.001, .62), (.35, .56), (.62, .40), (.86, .16), (1.25, -.05)], 40); hv = hp[0] * (1 + .30 * (fbm(hp[0][:, 0] * 2 + 9, hp[0][:, 1] * 2, 4, 3) - .5))[:, None]; hoop = A["snw"]("hoop", (hv, hp[1])); rn_, sp = spatten(4600, 31, .014, .105); mist(); DP = T_(R0[0], R0[1], z0 - 4.); FR = V((R0[0], R0[1], z0 + 1.35)); MID = M0 @ V((-.5, -.2, 1.9)); BD = A["bord"]; donker()
     def go(t):
         setv("mist", mix(mix(.020, .052, sm(seg(t, .3, 2.2))), .040, sm(seg(t, 3., 4.6))))
         def blik(t, eye, h):
@@ -94,16 +94,16 @@ def h1():
         if t < TR - .1: rijd(rood, pr, t, arm_); zet(sta, DP)
         elif t < 4.52: x, y, z = pr(t); zet(rood, T_(x, y, z) @ Rz(A["hl"]), arm_); zet(sta, DP)
         else: zet(rood, DP)
-        geraakt = t >= TV + .05; tk = A["hl"] + pi + .12
+        geraakt = NU[0] >= TV; tk = A["hl"] + pi + .12
         if t >= 4.52 and not geraakt: sh = sm(seg(t, 5.72, 5.92)); zet(sta, T_(R0[0], R0[1], z0 + .035 * sh) @ Rz(tk) @ Rx(.06 * sh * sin(t * 2.4)), lambda q: Rx(-q * mix(2.86, 2.05, sh)))
         elif geraakt: zet(sta, DP)
         q_ = math.exp(-max(0, t - TV - .05) * 6); [setattr(o, "matrix_world", T_(R0[0], R0[1], z0 - .16 * q_) @ Rz(tk) @ Rx(.03 * sin((t - TV) * 9) * q_) if geraakt else WEG) for o in vr]; hoop.matrix_world = T_(R0[0], R0[1], z0 - .10 - .4 * q_) @ Matrix.Diagonal((1.15, 1.15, 1.15, 1)) if geraakt else WEG
         # de plak glijdt van het dak en valt
-        g = max(0, t - 5.86); x_ = .75 - .5 * 11. * g * g; te = math.sqrt(2 * 1.95 / 11.); v_ = 11. * te
+        g = max(0, t - 5.50); x_ = .75 - .5 * 7. * g * g; te = math.sqrt(2 * 1.95 / 7.); v_ = 7. * te
         if x_ > -1.20: L_ = T_(x_, RY, A["rf"](x_) + .40) @ Ry(-math.atan(.5))
         else: d = g - te; L_ = T_(-1.20 - v_ * .22 * d, RY, A["rf"](-1.2) + .40 - .5 * v_ * d - 4.9 * d * d) @ Ry(-math.atan(.5) - 1.6 * d)
-        plak.matrix_world = M0 @ L_ if t < TV else WEG
-        tb = t - TV; a_ = rn_[:, 0] * tau; vh = .5 + 3.2 * rn_[:, 1] ** 1.3; h0 = .3 + 1.7 * rn_[:, 2]; W_ = np.stack([R0[0] + (.45 * rn_[:, 4] + vh * tb) * np.cos(a_), R0[1] + (.7 * rn_[:, 5] + vh * tb) * np.sin(a_), z0 + h0 + (-1.2 + 3.6 * rn_[:, 3]) * tb - 4.9 * tb * tb], 1); W_[(W_[:, 2] < z0 - .1) | (tb < 0)] = (0, 0, -900); sp(W_)
+        plak.matrix_world = WEG if geraakt else M0 @ L_
+        tb = t - TV; a_ = rn_[:, 0] * tau; hf = rn_[:, 2]; br_ = np.sqrt(rn_[:, 4]) * (1 - .75 * hf ** 1.6); vh = .4 + 4.2 * rn_[:, 1] ** 1.5; W_ = np.stack([R0[0] + (.8 * br_ + vh * tb) * np.cos(a_), R0[1] + (1.35 * br_ + vh * tb) * np.sin(a_), z0 + .05 + 2.25 * hf + (-1.2 + 4.0 * rn_[:, 3]) * tb - 4.9 * tb * tb], 1); W_[(W_[:, 2] < z0 - .1) | (tb < 0)] = (0, 0, -900); sp(W_)
     return go
 # ---------------------------------------------------------------- deel 2: de route naar het terras
 def terras(A, r):
@@ -161,7 +161,7 @@ def h3():
     for k in range(26): o = obj("brokje", b1.data); o.matrix_world = M0 @ T_(mx + rg.uniform(-.09, .09), my + rg.uniform(-.125, .125), .765 + .03 + .032 * (k // 11)) @ Rz(rg.uniform(0, 6)) @ Rx(rg.uniform(-.7, .7)) @ Ry(rg.uniform(-.7, .7))
     bo = lathe([(.001, .010), (.075, .010), (.115, .026), (.117, .022), (.07, .0), (.001, .0)], 40); mm = fl("servies", "#F4F1EA", .22); put("borden", merge([(bo[0] + p, bo[1]) for p in ((-.16, .06, .765), (.52, .66, .765), (.52, .05, .765), (.52, -.66, .765))]), mm, None, True); mk = lathe([(.001, 0), (.040, 0), (.043, .10), (.036, .10), (.036, .085), (.001, .085)], 32); oor = tube(np.stack([0 * w, .043 + .028 * np.sin(w / 2), .05 + .03 * np.cos(w / 2)], 1), .007, 8, (1, 0, 0)); put("mokken", merge([(v + p, f) for p in ((.40, .30, .765), (.42, -.30, .765), (-.08, -.42, .765)) for v, f in (mk, oor)]), fl("mok", "#1D5FA8", .25), None, True)
     # jouw vork met brood; de kaas trekt een draad
-    vk = mesh("vork", *merge([tube(np.array([[0, 0, .10], [0, 0, -.30]]), .0032, 8, (1, 0, 0))] + [tube(np.array([[0, y, -.30], [0, y, -.345]]), .0018, 6, (1, 0, 0)) for y in (-.006, .006)]), fl("rvs", "#C6CCD3", .2, 1.)); gp = mesh("vork", *lathe([(.001, .13), (.009, .125), (.010, .06), (.007, .0), (.001, .0)], 14), fl("greepje", "#7A4A22")); hap = mesh("hap", bv[0] * 1.08, bv[1], bm); kv, kf = sdf_mesh([(P_((-.012, 0, -.008), (.012, 0, -.012)), (.030, .030)), (P_((0, .004, -.02), (.002, .004, -.052)), (.020, .006))], ((-.06, .06), (-.06, .06), (-.08, .05)), .003, .008); kap = mesh("hap", kv, kf, km); dr = mesh("draad", *lathe([(.007, 0), (.0022, .25), (.0018, .6), (.004, 1.)], 10), km); stoom = damp("stoom", 10, "#FFFFFF", .34, .95)
+    vk = mesh("vork", *merge([tube(np.array([[0, 0, .10], [0, 0, -.30]]), .0032, 8, (1, 0, 0))] + [tube(np.array([[0, y, -.30], [0, y, -.345]]), .0018, 6, (1, 0, 0)) for y in (-.006, .006)]), fl("rvs", "#C6CCD3", .2, 1.)); gp = mesh("vork", *lathe([(.001, .13), (.009, .125), (.010, .06), (.007, .0), (.001, .0)], 14), fl("greepje", "#7A4A22")); hap = mesh("hap", bv[0] * 1.08, bv[1], bm); kv, kf = sdf_mesh([(P_((-.012, 0, -.008), (.012, 0, -.012)), (.030, .030)), (P_((0, .004, -.02), (.002, .004, -.052)), (.020, .006))], ((-.06, .06), (-.06, .06), (-.08, .05)), .003, .008); kap = mesh("hap", kv, kf, km); dr = mesh("draad", *lathe([(.007, 0), (.0022, .25), (.0018, .6), (.004, 1.)], 10), km); stoom = damp("stoom", 10, "#FFFFFF", .55, .95)
     # de boterham van de rode, een parasol aan de zijkant
     bt = [mesh("boter", *box(.018, .15, .12, (.012 * s, 0, 0)), fl("bruin", "#A8763F", .85), smooth=False) for s in (-1, 1)] + [mesh("boter", *box(.010, .16, .105), fl("beleg", "#E58A8A", .5), smooth=False)]; parasol(M0 @ T_(1.9, 2.75, 0), "#D9332B", 1.5, 2.35); rn_, sp = spatten(1100, 44, .004, .022); donker(); BK = M0 @ T_(-.70, 0, -.36); hh = lambda t, K, W_: [float(np.interp(sm(0) + t, K, [w_[i] for w_ in W_])) for i in range(3)]
     def vloei(t, K, W_):                                    # vloeiend van punt naar punt
@@ -184,6 +184,8 @@ def h3():
         for o in bt: o.matrix_world = MR @ T_(.40, 0, 1.055) @ Rx(.05) @ Ry(.10)
         b_ = (M0 @ T_(1.13, -.60, 1.25)).translation; tb = t - PL; a_ = rn_[:, 0] * tau; vh = .2 + 1.1 * rn_[:, 1]; L = np.stack([b_.x + (.16 + vh * tb) * np.cos(a_), b_.y + (.16 + vh * tb) * np.sin(a_), b_.z + .35 * (rn_[:, 2] - .4) + (.2 + 1.5 * rn_[:, 3]) * tb - 4.9 * tb * tb], 1); L[(L[:, 2] < b0) | (tb < 0)] = (0, 0, -900); sp(L); stoom(t, M0 @ PM @ V((0, 0, .10)), .46, .05, .16, .42, (.03, .05))
     return go
-N.SHOTS = dict(h1=7.2, h2=5.4, h3=6.2); N.FN = dict(h1=h1, h2=h2, h3=h3); N.MOVE = N.MOVE + ("vriend", "plak", "hoop", "zit", "vork", "hap", "draad", "boter")
+NU = [0.]; _fr = N.frame                                    # wissel van houding per beeld, niet halverwege de bewegingsonscherpte (anders zie je een schim)
+def frame(go, t, path): NU[0] = t; _fr(go, t, path)
+N.frame = frame; N.SHOTS = dict(h1=7.2, h2=5.4, h3=6.2); N.FN = dict(h1=h1, h2=h2, h3=h3); N.MOVE = N.MOVE + ("vriend", "plak", "hoop", "zit", "vork", "hap", "draad", "boter")
 S.cycles.transparent_max_bounces = 40; S.cycles.max_bounces = max(S.cycles.max_bounces, 6)     # stoom: veel doorzichtige plaatjes achter elkaar
 if __name__ == "__main__": N.main()

@@ -14,6 +14,7 @@ const show = (e, k, o, dy = 34) => { e.style.opacity = k * (1 - o); e.style.tran
 boot(20, t => {
   L.forEach(([a, b], i) => els[i].forEach((e, j) => show(e, eo(seg(t, a + j * (i < 0 ? 0 : .08), a + j * (i < 0 ? 0 : .08) + .28)), seg(t, b - .18, b))));
   $("dim").style.opacity = .78 * Math.max(...L.map(([a, b], i) => 1 * eo(seg(t, a, a + .4)) * (1 - seg(t, b - .2, b + .1))));
+  $("dim").style.top = t < 8.4 ? "0" : "60px"; $("dim").style.height = t < 8.4 ? "900px" : "640px"; $("dim").style.background = t < 8.4 ? "linear-gradient(rgba(44,60,84,.62),rgba(44,60,84,.50) 45%,transparent)" : "radial-gradient(50% 50% at 50% 50%,rgba(8,40,96,.46),rgba(8,40,96,.34) 45%,transparent)";
   $("shade").style.opacity = eo(seg(t, 17.1, 17.8)); show($("ic"), eo(seg(t, 17.3, 17.7)), 0); show($("nm"), eo(seg(t, 17.4, 17.85)), 0); show($("cta"), eo(seg(t, 17.65, 18.1)), 0);
 });
 </script></body></html>
