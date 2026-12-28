@@ -4,6 +4,19 @@ Klaar om te plakken. Instagram staat maximaal 5 hashtags toe: gebruik daar de ee
 
 ## De 3D-films (nieuwste eerst)
 
+### The lost skier (sketch, nep-natuurdocumentaire)
+Bestand: `skipilot-promo-wild-en-final.mp4`
+
+```
+The lost skier. In the wild. 🎥🐿️
+
+He has passed this tree four times. Skipilot shows you where you are and plans a route to where you want to go. Free on the App Store.
+
+Tag the lost skier in your group 👇
+
+#skiing #skitok #skihumor #wildlife #skipilot
+```
+
 ### I know a good place (grappige POV, deel 4)
 Bestand: `skipilot-promo-lunch-en-final.mp4`
 
