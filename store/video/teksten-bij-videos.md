@@ -4,6 +4,19 @@ Klaar om te plakken. Instagram staat maximaal 5 hashtags toe: gebruik daar de ee
 
 ## De 3D-films (nieuwste eerst)
 
+### One more run (grappige POV, deel 3)
+Bestand: `skipilot-promo-onemore-en-final.mp4`
+
+```
+"One more run!" It was not one more run. 🫠
+
+Skipilot gives you a heads-up before the last lift and gets you a route back. You set the closing time, so check it with the resort. Free on the App Store.
+
+Tag the friend who always wants one more run 👇
+
+#skiing #skitok #skihumor #pov #skipilot
+```
+
 ### Follow me! (grappige POV)
 Bestand: `skipilot-promo-follow-en-final.mp4`
 
