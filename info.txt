@@ -1,0 +1,16 @@
+stream,video,1080,1920,20.000000,600
+stream,audio,20.000000,938
+  Integrated loudness:
+    I:         -12.7 LUFS
+    Threshold: -22.8 LUFS
+
+  Loudness range:
+    LRA:         3.3 LU
+    Threshold: -32.6 LUFS
+    LRA low:   -14.7 LUFS
+    LRA high:  -11.4 LUFS
+
+  True peak:
+    Peak:       -1.2 dBFS
+[out#0/null @ 0x5637795b6540] video:0KiB audio:3752KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+size=N/A time=00:00:20.01 bitrate=N/A speed= 445x elapsed=0:00:00.04    
