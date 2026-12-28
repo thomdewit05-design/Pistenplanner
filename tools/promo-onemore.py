@@ -9,6 +9,7 @@ _d = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, _d)
 _s = importlib.util.spec_from_file_location("follow", os.path.join(_d, "promo-follow.py")); Fo = importlib.util.module_from_spec(_s); _s.loader.exec_module(Fo)
 globals().update({k: v for k, v in vars(Fo).items() if not k.startswith("__")})
 SS, RW, LL, STAP = 115., 2.6, 250., 13.                     # plaats van het station, straal van het keerwiel, lengte van de lift, afstand tussen de stoelen
+zs = lambda x: x ** 3 * (10 - 15 * x + 6 * x * x)            # zonder knik in de kromming: anders klapt het leunen in een paar beelden om
 # ---------------------------------------------------------------- het terrein: de piste loopt uit in een dal, aan de overkant gaat de lift omhoog
 def dal():
     sl = .25 + .07 * np.sin(XS / 34 + 1.) + .05 * np.sin(XS / 13.); basis_ = -np.cumsum(sl) * ds_; w = np.interp(XS, [-40, 72, 101, 122, 150, 300, 340, 1300], [-.25, -.25, -.012, .0, .30, .34, .05, -.1]); w = gaussian_filter(w, 6); want = np.cumsum(w) * ds_; i = np.argmin(np.abs(XS)); b = (want - want[i]) - (basis_ - basis_[i])
@@ -94,27 +95,29 @@ STOPT = 3.9                                                 # de lift valt stil
 def kabel(t): return 3.6 * min(t, STOPT) + 3.6 * .30 * (1 - math.exp(-max(0, t - STOPT) / .12)) * .4
 zwaai = lambda t: (lambda i: .20 * math.exp(-max(0, t - STOPT) * .55) * sin((t - STOPT) * 3.0 + .25 * i) * (t > STOPT) + .02 * sin(t * 1.3 + i))
 def o1():
-    dal(); zon(*AVOND[:2]); lw = lambda s: .9 * sin((s - 58) / 9.) * (1 - seg(s, 84, 98)); ik, P3, pl, zz, at, hd, ht, _, S1, _ = basis([0, 1.8, 2.6, 3.95, 4.1], [11.4, 11.4, 10., 0., 0], 66.6, lw, lambda t: 18. + 8. * sm(seg(t, 2.6, 3.8)) + 72 * sm(seg(t, 4.75, 5.05)) * (1 - sm(seg(t, 5.75, 6.05))) + 12 * sm(seg(t, 5.8, 6.2)))
+    dal(); zon(*AVOND[:2]); lw = lambda s: .9 * sin((s - 58) / 9.) * (1 - zs(seg(s, 68, 101))); ik, P3, pl, zz, at, hd, ht, _, S1, _ = basis([0, 1.8, 2.6, 3.95, 4.1], [11.4, 11.4, 10., 0., 0], 66.6, lw, lambda t: 18. + 8. * sm(seg(t, 2.6, 3.8)) + 72 * sm(seg(t, 4.75, 5.05)) * (1 - sm(seg(t, 5.75, 6.05))) + 12 * sm(seg(t, 5.8, 6.2)))
     A = station(pl, zz, hd); licht_(*AVOND); print("stop", S1, flush=True); rood = mens(RD, "#20242B", "#F2F4F6", los=(-1,)); sta = mens(RD, "#20242B", "#F2F4F6", True, (1, -1), "wa"); R0 = A["xy"](-6.3, -1.15); TR = 3.55; rn = lambda t: 73.2 + 11.6 * t - max(0, t - 2.35) ** 2 * 4.83; r_e = rn(TR)
-    def pr(t): s = rn(min(t, TR)); k = sm(seg(s, r_e - 24, r_e)); a = pl(s, .45 * sin(s / 7.5) * (1 - seg(s, r_e - 24, r_e - 8)) - .25); e = (R0[0] + cos(A["hl"]) * (s - r_e), R0[1] + sin(A["hl"]) * (s - r_e)); x, y = mix(a[0], e[0], k), mix(a[1], e[1], k); return x, y, zz(x, y)
+    def pr(t): s = rn(min(t, TR)); k = zs(seg(s, r_e - 36, r_e)); a = pl(s, .55 * sin(s / 7.5) - .25); e = (R0[0] + cos(A["hl"]) * (s - r_e), R0[1] + sin(A["hl"]) * (s - r_e)); x, y = mix(a[0], e[0], k), mix(a[1], e[1], k); return x, y, zz(x, y)
     KP = A["K"] @ V((0, 0, A["kz"] - .62)); MID = A["M0"] @ V((0, .9, 3.4)); donker(); DP = T_(R0[0], R0[1], zz(*R0) - 3.)
     def blik(t, eye, h):
         r = pr(t); yw = mix(h, naar(eye, r), .6 * (1 - seg(t, 2.6, 3.3))); yw = mix(yw, naar(eye, MID), seg(t, 2.6, 3.4) * (1 - seg(t, 4.75, 5.))); hk = lambda p: -math.atan2(p.z - eye.z, math.hypot(p.x - eye.x, p.y - eye.y)); kk = sm(seg(t, 4.75, 5.05)) * (1 - sm(seg(t, 5.75, 6.1))); ff = sm(seg(t, 5.75, 6.1)); fp = V((R0[0], R0[1], zz(*R0) + 1.75)); yw = mix(yw, naar(eye, KP) + .03, kk); yw = mix(yw, naar(eye, fp) + .10, ff); neer = mix(.13, -.02, seg(t, 2.6, 3.6)); neer = mix(mix(neer, hk(KP) - .045, kk), hk(fp) - .05, ff); return yw, neer + .03 * bol(t, 4.0, .12), 0.
     def go(t):
         ik(t, blik); A["lift"](kabel(t), zwaai(t)); A["klok"](31.); A["boom"](eo((t - 3.95) / .55) + .05 * bol(t, 4.6, .08)); A["lamp"]([(1. if t < 4.12 + .13 * i else 0.) * (1 - .5 * bol(t, 4.0, .06)) for i in range(6)], 1. if t < 5.0 else 0.)
-        if t < TR + .1: rijd(rood, pr, t, lambda q: Ry(mix(1.75, -.05 + .22 * sin(t * 11), 1 - seg(t, 2.2, 2.7))) @ Rx(-.12)); zet(sta, DP)
+        arm_ = lambda q: Ry(mix(1.75, -.05 + .22 * sin(t * 11), 1 - seg(t, 2.2, 2.7))) @ Rx(-.12)
+        if t < TR - .1: rijd(rood, pr, t, arm_); zet(sta, DP)
+        elif t < 4.93: x, y, z = pr(t); zet(rood, T_(x, y, z) @ Rz(A["hl"]), arm_); zet(sta, DP)      # hij wisselt van houding terwijl de camera naar de klok zwaait
         else:
             zet(rood, DP); k = sm(seg(t, 5.35, 5.85)); a = A["hl"] + (pi - .22) * k; sh = sm(seg(t, 6.12, 6.32)); br = .06 * sin(max(0, t - 6.3) * 7) * (1 - seg(t, 6.3, 7.1)); zet(sta, T_(R0[0], R0[1], zz(*R0) + .10 * sin(pi * seg(t, 5.35, 5.85)) + .035 * sh) @ Rz(a) @ Rx(.07 * sh * sin(t * 2.2)), lambda q: Rx(-q * mix(2.86, 2.02 + br, sh)) @ Rz(0))
     return go
 # ---------------------------------------------------------------- de klok draait terug, en de zon mee
 def ok():
-    dal(); zon(*AVOND[:2]); ik, P3, pl, zz, at, hd, ht, _, S1, _ = basis([0, 1.8, 2.6, 3.95, 4.1], [11.4, 11.4, 10., 0., 0], 66.6, lambda s: .9 * sin((s - 58) / 9.) * (1 - seg(s, 84, 98)), lambda t: 98.); A = station(pl, zz, hd); donker(); KP = A["K"] @ V((0, 0, A["kz"] - .62))
+    dal(); zon(*AVOND[:2]); ik, P3, pl, zz, at, hd, ht, _, S1, _ = basis([0, 1.8, 2.6, 3.95, 4.1], [11.4, 11.4, 10., 0., 0], 66.6, lambda s: .9 * sin((s - 58) / 9.) * (1 - zs(seg(s, 68, 101))), lambda t: 98.); A = station(pl, zz, hd); donker(); KP = A["K"] @ V((0, 0, A["kz"] - .62))
     def go(t):
         ik(9., lambda q, eye, h: (naar(eye, KP) + .03, -math.atan2(KP.z - eye.z, math.hypot(KP.x - eye.x, KP.y - eye.y)) - .045, .02 * sin(t * 9)), None); k = sm(seg(t, .12, 1.22)); mengl(AVOND, NA, k); A["klok"](31. - 31. * k); A["lift"](kabel(9.) - 26 * k * k, lambda i: .10 * sin(t * 6 + i) * sin(pi * k)); A["boom"](1 - sm(seg(t, .3, .7))); A["lamp"]([1. if t > .3 + .1 * i else 0. for i in range(6)], 1. if t > .4 else 0.)
     return go
 # ---------------------------------------------------------------- deel 2: op tijd naar de lift
 def o2():
-    dal(); zon(*NA[:2]); s0 = 56.; lw = lambda s: 1.6 * sin((s - s0) / 8.4 + .5) * (1 - seg(s, 88, 99)) - 1.9 * sm(seg(s, 96, 107)); ik, P3, pl, zz, at, hd, ht, _, S1, field = basis([0, .8, 3.0, 4.0, 4.8], [9.5, 11.8, 11.6, 7.4, 5.2], s0, lw, lambda t: 18. + 3 * sm(seg(t, 2.6, 4.)))
+    dal(); zon(*NA[:2]); s0 = 56.; lw = lambda s: 1.6 * sin((s - s0) / 8.4 + .5) * (1 - zs(seg(s, 70, 104))) - 1.6 * zs(seg(s, 80, 112)); ik, P3, pl, zz, at, hd, ht, _, S1, field = basis([0, .8, 3.0, 4.0, 4.8], [9.5, 11.8, 11.6, 7.4, 5.2], s0, lw, lambda t: 18. + 3 * sm(seg(t, 2.6, 4.)))
     A = station(pl, zz, hd); licht_(*NA); Z, g_, mw = bel(); kl_ = mesh("belletje", *schijf(.13, 24, -.04, (0, -.46)), mw, smooth=False); kl_.visible_diffuse = kl_.visible_shadow = False; vt_ = A["M0"] @ V((-2., 0, 6.9)); SM = [o for o in bpy.data.objects if o.name.split(".")[0] == "speld"][0]
     e_s = 109.; sl_ = np.arange(s0 - 4, e_s, .25); C = np.array([pl(k, lw(k)) for k in sl_]); hx = np.array([ht(k) for k in sl_]); rows = []
     for k in np.linspace(-.10, .10, 7): X, Y = C[:, 0] - np.sin(hx) * k, C[:, 1] + np.cos(hx) * k; rows.append(np.stack([X, Y, field(X, Y)[0] + .035], 1))
