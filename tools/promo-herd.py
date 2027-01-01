@@ -146,7 +146,7 @@ def stand(n, h=0.): return dict(hoofd=(0., 0., 0.), lid=.22, brauw=(0., .05), mo
 def tafereel(later):
     buiten(); r = np.random.default_rng(2); z = veld(); bos(r, BOS); K = kudde(); Mm = Onderz(); sn = bpy.data.objects["grond"].data.materials[0]; Hn = {n: (x + (.0 if n != "roze" else 0), y) for n, (x, y, _) in GP.items()}
     if later:
-        hp = lambda a, b, c, sd: (lambda vf: (vf[0] * (1 + .16 * (vnoise(vf[0][:, :1] * 14 + sd, vf[0][:, 1:2] * 14, sd) - .5)), vf[1]))(bolv((a, b, c), k=40)); kap = {n: [mesh("sneeuwval", *hp(.175, .17, .115, i), sn)] + [mesh("sneeuwval", *hp(.10, .095, .052, i + 9 * q), sn) for q in (1, 2)] for i, n in enumerate(NM)}; hoop = [mesh("sneeuwval", *hp(.34, .36, .20, i + 4), sn) for i in range(5)]; mk = mesh("sneeuwval", *hp(.085, .080, .055, 7), sn); mh = mesh("sneeuwval", *hp(.24, .24, .10, 8), sn); Vg = vogel(); ij = mesh("sneeuwval", *tube(np.array([[0, 0, .01], [.003, 0, -.05], [0, 0, -.095]]), [.011, .007, .0008], 8), glans("ijs", "#CFE8F7", .05)); rn, sp = vlokken(900, 31)
+        hp = lambda a, b, c, sd: (lambda vf: (vf[0] * (1 + .16 * (vnoise(vf[0][:, :1] * 14 + sd, vf[0][:, 1:2] * 14, sd) - .5)), vf[1]))(bolv((a, b, c), k=40)); kap = {n: [mesh("sneeuwval", *hp(.190, .185, .20, i), sn)] + [mesh("sneeuwval", *hp(.135, .125, .105, i + 9 * q), sn) for q in (1, 2)] for i, n in enumerate(NM)}; hoop = [mesh("sneeuwval", *hp(.46, .42, .50, i + 4), sn) for i in range(5)]; mk = mesh("sneeuwval", *hp(.100, .095, .095, 7), sn); mh = mesh("sneeuwval", *hp(.25, .25, .20, 8), sn); Vg = vogel(); ij = mesh("sneeuwval", *tube(np.array([[0, 0, .01], [.003, 0, -.05], [0, 0, -.095]]), [.011, .007, .0008], 8), glans("ijs", "#CFE8F7", .05)); rn, sp = vlokken(900, 31)
     donker()
     def go(t):
         if not later:
@@ -159,7 +159,7 @@ def tafereel(later):
                 p = K[n]; kap[n][0].matrix_world = p.K @ T_(-.035, 0, .185 if n != "blauw" else .215); x, y, _ = GP[n]
                 for q, o in ((1, kap[n][1]), (-1, kap[n][2])): o.matrix_world = p.B @ T_(-.01, .165 * q * p.wx, .505 * p.hz - .015)
                 hoop[i].matrix_world = T_(x - .05, y, z(x, y) - .02)
-            mk.matrix_world = Mm.K @ T_(-.01, 0, .135); mh.matrix_world = Mq @ T_(-.02, 0, .02); ij.matrix_world = K["rood"].K @ T_(.205, 0, -.045) @ K["rood"].K.to_3x3().inverted().to_4x4() @ Rz(pi); a = .9 * (-1 if int(t * 1.6) % 2 else 1); Vg(K["blauw"].K @ T_(-.06, 0, .315) @ Rz(.25), (a * .6, .9 * bol(t, 1.15, .07) + .9 * bol(t, 1.40, .07), .25 * sin(int(t * 2.2) * 2.))); dwarrel(rn, sp, t)
+            mk.matrix_world = Mm.K @ T_(-.01, 0, .135); mh.matrix_world = Mq @ T_(-.02, 0, .02); ij.matrix_world = K["rood"].K @ T_(.205, 0, -.045) @ K["rood"].K.to_3x3().inverted().to_4x4() @ Rz(pi); a = .9 * (-1 if int(t * 1.6) % 2 else 1); Vg(K["blauw"].K @ T_(-.05, 0, .385) @ Rz(.25), (a * .6, .9 * bol(t, 1.15, .07) + .9 * bol(t, 1.40, .07), .25 * sin(int(t * 2.2) * 2.))); dwarrel(rn, sp, t)
         u = (t + 2.7 * later) / 5.6; kijkt((-7.5, .05, 1.18), (0, -.04, z(0, 0) + .74), mix(98, 110, u), 7.1, 4.5, 0, t, .6)
     return go
 def ha(): return tafereel(0)
@@ -198,7 +198,7 @@ def he():
 def hf():
     buiten(); r = np.random.default_rng(7); z = veld(); bos(r, BOS); K = kudde(); Mm = Onderz(); RJ = ("rood", "geel", "groen", "roze", "blauw"); Y0 = (-1.42, -.90, -.32, .28, .84); TH = (.86, .90, .92, 1.02, 1.50); rn, sp = poef(3000, 41, .005, .035); ge, zw = fl("lint-geel", "#FFC21E", .5), fl("lint-zw", "#17181B", .6); yl = np.linspace(0, 1, 80); YA, YB, XL = -1.45, 1.30, -1.25
     def strip(y0, y1, h0, h1, dx, m): u = np.linspace(y0, y1, max(2, int(abs(y1 - y0) / .03))); return mesh("lint2", np.vstack([np.stack([0 * u + XL - dx, u, [z(XL, q) + h for q in u]], 1) for h in (h0, h1)]), np.stack([np.arange(len(u) - 1), np.arange(len(u) - 1) + 1, np.arange(len(u) - 1) + len(u) + 1, np.arange(len(u) - 1) + len(u)], 1), m)
-    strip(YA, YB, .0, .115, 0., ge); [strip(q, q + .018, .115 - (.045 if i % 5 else .085), .115, .004, zw) for i, q in enumerate(np.linspace(YA + .05, YB - .05, 26))]; BX = (XL, YB + .10); wit = fl("bordwit", "#F7F7F4", .6); mesh("bordje", *tube(np.array([[0, 0, -.2], [0, 0, .62]]), .016, 10, (1, 0, 0)), fl("paal", "#8A5A34", .7)).matrix_world = T_(*BX, z(*BX)); pmesh("bordje", *box(.02, .40, .25), wit, T_(BX[0] - .02, BX[1], z(*BX) + .60)); text("4 m", .19, zw, T_(BX[0] - .036, BX[1], z(*BX) + .60) @ Matrix(((0, 0, -1, 0), (-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))); donker()
+    strip(YA, YB, .0, .115, 0., ge); [strip(q, q + .018, .115 - (.045 if i % 5 else .085), .115, .004, zw) for i, q in enumerate(np.linspace(YA + .05, YB - .05, 26))]; BX = (XL, YB + .10); wit = fl("bordwit", "#F7F7F4", .6); mesh("bordje", *tube(np.array([[0, 0, -.2], [0, 0, .62]]), .016, 10, (1, 0, 0)), fl("paal", "#8A5A34", .7)).matrix_world = T_(*BX, z(*BX)); pmesh("bordje", *box(.02, .52, .33), wit, T_(BX[0] - .02, BX[1], z(*BX) + .60)); text("4 m", .27, zw, T_(BX[0] - .036, BX[1], z(*BX) + .60)); donker()
     def go(t):
         TF = [1.42 + .165 * i for i in range(5)]
         for i, n in enumerate(RJ):
@@ -206,7 +206,7 @@ def hf():
             if t < 1.3: loop(K[n], pad, s, z, C=.42, sjok=.5, lach=.5, lid=.3, hoofd=(-.45 * (n == "rood") * 0, -.05, 0.), breed=.8)
             else: f = .22 * sin(t * 30 + i) * (u > 0) * (t < TF[i] + .5); K[n].zet(0, y, z(0, y) + .02 * i * u, pi / 2, **tel(dict(lid=mix(.3, .0, schr), brauw=(.034 * schr, .4 * schr), hoofd=(.25 * schr, -.55 * u, 0.), hand=((mix(.06, .36, schr), .34, mix(0., .60, schr) + f), (mix(.06, .36, schr), -.34, mix(0., .60, schr) - f)), lach=.5 - 1.3 * schr, hip=.78, val=-v, breed=.8), m_ if m_["mond"] > .03 else {}))
         gespat(rn, sp, [(TF[4] + .34, 0, 1.6, z(0, 1.6)), (TF[4] + .34, -.1, 2.1, z(0, 2.1)), (TF[3] + .36, 0, 1.2, z(0, 1.2)), (TF[2] + .36, 0, .5, z(0, .5))], t, 2.0, 2.6); kp = zs(seg(t, 2.05, 2.25)); hy = mix(-1.15 * zs(seg(t, .15, .4)), .1, kp); Mm.zet(T_(XL - .25, -1.12, z(XL - .25, -1.12) - .02) @ Rz(pi - .55), schrijf=t if t > 2.05 else None, hoofd=(hy, .30 - .28 * kp, 0.), lid=.34 + .6 * knip(t, .9), arm=((1.2, -.1), (1.2, -.1)) if t <= 2.05 else ((1.25, -.25), (1.35 + .05 * sin(t * 23), -.25)), adem=sin(t * 3))
-        kijkt((-9.5, .10, 1.25), (0, .06 + .44 * zs(seg(t, 1.4, 2.1)), z(0, 0) + .66), mix(80, 74, zs(seg(t, 1.4, 2.1))), None, 5.0, 0, t, .6 + 1.6 * math.exp(-max(0, t - 2.42) * 9) * (t > 2.42))
+        kijkt((-9.5, .10, 1.25), (0, .10 + .50 * zs(seg(t, 1.4, 2.1)), z(0, 0) + .66), mix(77, 64, zs(seg(t, 1.4, 2.1))), None, 5.0, 0, t, .6 + 1.6 * math.exp(-max(0, t - 2.42) * 9) * (t > 2.42))
     return go
 # ---------------------------------------------------------------- g: geschrokken stuift de kudde uiteen
 def hg():

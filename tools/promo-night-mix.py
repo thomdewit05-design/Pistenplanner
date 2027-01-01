@@ -30,7 +30,7 @@ def band(y, k, u):                                          # terugspoelende vid
 def one(k):
     g, i, n = F[k]; rw = g == "rw"; j0 = i
     if rw: q = i / (n - 1); g, i, n = "e1", int(round(227 - 219 * (.35 * q + .65 * q * q * (3 - 2 * q)))), 228               # deel 1 achterstevoren
-    if g == "hk": q = i / (n - 1); g, i, n = "h1", int(round(215 - 205 * (.35 * q + .65 * q * q * (3 - 2 * q)))), 216        # de dichte hut achterstevoren: de sneeuw schuift weer het dak op
+    if FILM == "lunch" and g == "hk": q = i / (n - 1); g, i, n = "h1", int(round(215 - 205 * (.35 * q + .65 * q * q * (3 - 2 * q)))), 216        # de dichte hut achterstevoren: de sneeuw schuift weer het dak op
     hk = FILM == "lunch" and g == "h1" and k >= 216
     if FILM == "paper": i = i * 12 // 30                    # stop-motion: 12 standen per seconde, elke stand blijft 2 of 3 beelden staan
     x = fog(f"{ex}/{g}-{i // STEP * STEP:04d}.exr", 1).astype(np.float32) if FILM == "whiteout" else load(f"{ex}/{g}-{i // STEP * STEP:04d}.exr"); e = n - 1 - i

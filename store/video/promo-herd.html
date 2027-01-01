@@ -15,7 +15,7 @@ const show = (e, k, o, dy = 34) => { e.style.opacity = k * (1 - o); e.style.tran
 boot(35.4, t => {
   L.forEach(([a, b], i) => els[i].forEach((e, j) => show(e, eo(seg(t, a + j * .04, a + j * .04 + .16)), seg(t, b - .12, b))));
   $("dim").style.opacity = .7 * (1 - seg(t, 2.3, 2.6)); $("ti").style.opacity = 1 - seg(t, 2.35, 2.6);
-  L.forEach(([a, b, , c, z, y], i) => { const v = eo(seg(t, a, a + .12)) * (1 - seg(t, b - .12, b)); els[i][0].parentNode.style.background = `rgba(10,20,42,${y > 1000 ? .66 * v : 0})`; });
+  L.forEach(([a, b, , c, z, y], i) => { const v = eo(seg(t, a, a + .12)) * (1 - seg(t, b - .12, b)); els[i][0].parentNode.style.background = `rgba(10,20,42,${.66 * v})`; });
   $("shade").style.opacity = .9 * eo(seg(t, 32.8, 33.3)); show($("ic"), eo(seg(t, 32.9, 33.2)), 0); show($("nm"), eo(seg(t, 33.0, 33.35)), 0); show($("cta"), eo(seg(t, 33.2, 33.55)), 0);
 });
 </script></body></html>
