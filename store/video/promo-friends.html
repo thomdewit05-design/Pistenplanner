@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Skipilot: Where is everyone? (teksten en naamlabels)</title>
+<!-- Alleen de tekstlaag, doorzichtig: hoort bij tools/promo-friends.py. Opnemen: PAGE=promo-friends node tools/promo-video.mjs en --alpha <map> -->
+<style>
+*{margin:0;box-sizing:border-box} html,body{background:transparent} #stage{position:absolute;width:1080px;height:1920px;overflow:hidden;font-family:"Inter Display",Inter,sans-serif;color:#fff;transform-origin:0 0}
+.l{position:absolute;left:0;width:1080px;text-align:center;font-weight:700;letter-spacing:-.035em;line-height:1.04;white-space:pre;text-shadow:0 3px 50px rgba(44,14,84,.62),0 0 14px rgba(44,14,84,.35)} .l span{display:inline-block}
+.tag{position:absolute;left:0;top:0;white-space:nowrap;text-align:center;font-weight:700;font-size:44px;letter-spacing:-.02em;line-height:1.1;color:#fff;background:rgba(30,12,62,.72);border-radius:26px;padding:13px 26px 14px;border:4px solid var(--c);box-shadow:0 8px 40px rgba(30,8,60,.35)} .tag small{display:block;font-size:31px;font-weight:600;letter-spacing:-.01em;opacity:.92;font-variant-numeric:tabular-nums}
+#end{position:absolute;left:0;top:222px;width:1080px;text-align:center} #end img{width:172px;height:172px;border-radius:39px;box-shadow:0 10px 60px rgba(44,14,84,.5);display:block;margin:0 auto 34px} #end b{text-shadow:0 3px 50px rgba(44,14,84,.7);display:block;font-size:138px;font-weight:700;letter-spacing:-.045em;line-height:1}
+#cta{position:absolute;left:0;width:1080px;top:668px;text-align:center;font-size:54px;font-weight:600;letter-spacing:-.02em;text-shadow:0 2px 30px rgba(34,10,70,.9)} #cta small{display:block;font-size:39px;font-weight:500;opacity:.9;margin-top:14px;letter-spacing:-.01em} #shade{position:absolute;inset:0;background:linear-gradient(rgba(34,12,72,.34),rgba(34,12,72,.16) 55%,rgba(34,12,72,.42))}
+</style></head><body><div id="stage"><div id="shade"></div><div id="dim" style="position:absolute;left:0;top:60px;width:1080px;height:640px;background:radial-gradient(50% 50% at 50% 50%,rgba(38,14,84,.46),rgba(38,14,84,.34) 45%,transparent)"></div><div id="lines"></div><div id="tags"></div><div id="end"><img id="ic" src="../icon-512.png"><b id="nm">Skipilot</b></div><div id="cta">Find your friends. Find your way.<small>Free on the App Store</small></div></div>
+<script src="kit.js"></script><script src="promo-friends-pos.js"></script><script>
+const PK = "#FF6BA8", BL = "#5CCBFF", GR = "#5CF096";
+const L = [[.12, 2.62, "Where is\neveryone?", "#fff", 164, 205], [5.55, 7.75, "Found them.", "#fff", 160, 235], [8.02, 9.95, "Meet here.", "#FFD04F", 172, 230], [11.92, 12.86, "One.", PK, 200, 225], [12.92, 13.86, "Two.", BL, 200, 225], [13.92, 15.5, "Everyone.", GR, 188, 230], [20.12, 21.62, "Better\ntogether.", "#fff", 164, 205]];
+const els = L.map(([a, b, s, c, z, y]) => { const d = document.createElement("div"); d.className = "l"; d.style.cssText = `top:${y}px;font-size:${z}px;color:${c}`; d.innerHTML = s.split("\n").map(r => r.split(" ").map(w => `<span>${w}</span>`).join(" ")).join("\n"); $("lines").append(d); return [...d.querySelectorAll("span")]; });
+const show = (e, k, o, dy = 34) => { e.style.opacity = k * (1 - o); e.style.transform = `translateY(${(1 - k) * dy - o * 16}px) scale(${lerp(.965, 1, k)})`; e.style.filter = k < 1 || o > 0 ? `blur(${((1 - k) * 14 + o * 9).toFixed(2)}px)` : "none"; };
+// naamlabels: op de berg met piste en afstand, op de piste alleen de naam. Plekken: promo-friends-pos.js
+const FR = [["Emma", PK, "Run 12", 1.4, -96, 4.02], ["Luca", BL, "Run 7", 2.1, 104, 4.52], ["Sam", GR, "Run 3", .8, 0, 5.02]], JOIN = [12, 13, 14];
+const mk = (c, h) => { const d = document.createElement("div"); d.className = "tag"; d.style.setProperty("--c", c); d.innerHTML = h; $("tags").append(d); return d; };
+const big = FR.map(([n, c, p]) => mk(c, `${n}<small></small>`)), sml = FR.map(([n, c]) => mk(c, n));
+const place = (e, p, dx, dy, k, o) => { if(!p || k <= 0 || o >= 1){ e.style.opacity = 0; return; } e.style.opacity = k * (1 - o); e.style.transform = `translate(${(p[0] * 1080 + dx).toFixed(1)}px,${(p[1] * 1920 + dy).toFixed(1)}px) translate(-50%,-50%) scale(${lerp(.6, 1, k).toFixed(3)})`; };
+const at = (g, n, f) => { const q = POS[g][n], a = Math.floor(f), A = q[a], B = q[a + 1]; return A && B ? [0, 1].map(i => lerp(A[i], B[i], f - a)) : A; };
+boot(24, t => {
+  L.forEach(([a, b], i) => els[i].forEach((e, j) => show(e, eo(seg(t, a + j * (i < 0 ? 0 : .08), a + j * (i < 0 ? 0 : .08) + .28)), seg(t, b - .18, b))));
+  FR.forEach(([n, c, p, km, dx, a], i) => {
+    const k = eo(seg(t, a + .1, a + .4)); big[i].querySelector("small").textContent = `${p} · ${(km * eo(seg(t, a + .1, a + .75))).toFixed(1)} km`; place(big[i], at("f1", n, (t - 3) * 30), dx, 86, k, seg(t, 7.55, 7.8));
+    const q = at("f2", n, (t - 10.5) * 30); place(sml[i], q && q[0] > .1 && q[0] < .9 ? q : null, 0, -46, eo(seg(t, JOIN[i] - .15, JOIN[i] + .1)), seg(t, 15.3, 15.6));
+  });
+  $("dim").style.opacity = eo(seg(t, 20.1, 20.4)) * (1 - seg(t, 21.4, 21.75));
+  $("shade").style.opacity = eo(seg(t, 21.4, 22.1)); show($("ic"), eo(seg(t, 21.65, 22.05)), 0); show($("nm"), eo(seg(t, 21.75, 22.2)), 0); show($("cta"), eo(seg(t, 22.05, 22.5)), 0);
+});
+</script></body></html>

@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Skipilot: de berg licht op (teksten)</title>
+<!-- Alleen de teksten, doorzichtig: tools/promo-night-mix.py legt ze over de 3D-beelden van tools/promo-night.py. Opnemen: PAGE=promo-night node tools/promo-video.mjs en --alpha <map> -->
+<style>
+*{margin:0;box-sizing:border-box} html,body{background:transparent} #stage{position:absolute;width:1080px;height:1920px;overflow:hidden;font-family:"Inter Display",Inter,sans-serif;color:#fff;transform-origin:0 0}
+.l{position:absolute;left:0;width:1080px;text-align:center;font-weight:700;letter-spacing:-.035em;line-height:1.02;white-space:pre;text-shadow:0 2px 40px rgba(2,6,20,.55)} .l span{display:inline-block;will-change:transform,filter}
+#end{position:absolute;left:0;top:232px;width:1080px;text-align:center} #end img{width:172px;height:172px;border-radius:39px;box-shadow:0 0 90px rgba(255,174,26,.38);display:block;margin:0 auto 34px}
+#end b{display:block;font-size:138px;font-weight:700;letter-spacing:-.045em;line-height:1} #cta{position:absolute;left:0;width:1080px;top:1412px;text-align:center;font-size:50px;font-weight:600;letter-spacing:-.015em;text-shadow:0 2px 30px rgba(2,6,20,.8)}
+#cta small{display:block;font-size:37px;font-weight:500;opacity:.78;margin-top:14px;letter-spacing:-.01em} #shade{position:absolute;inset:0;background:linear-gradient(transparent 60%,rgba(3,8,24,.86) 86%)}
+</style></head><body><div id="stage"><div id="shade"></div><div id="lines"></div><div id="end"><img id="ic" src="../icon-512.png"><b id="nm">Skipilot</b></div><div id="cta">Find your way down.<small>Free on the App Store</small></div></div>
+<script src="kit.js"></script><script>
+// [begin, eind, tekst, kleur, grootte, hoogte]
+const L = [[.04, 2.15, "Which way\ndown?", "#fff", 148, 330], [2.98, 3.70, "The blues.", "#6FAEFF", 158, 330], [3.72, 4.44, "The reds.", "#FF6B63", 158, 330], [4.46, 5.12, "The blacks.", "#fff", 158, 330], [5.14, 6.14, "The lifts.", "#FFE2A6", 158, 330],
+  [6.5, 8.45, "One route.\nYours.", "#FFC04A", 140, 205], [9.75, 11.7, "Blue.", "#6FAEFF", 190, 330], [12.3, 13.0, "Red.", "#FF6B63", 190, 330], [14.6, 16.1, "Black.", "#fff", 190, 330], [16.95, 18.5, "Home.", "#FFC04A", 190, 330]];
+const els = L.map(([a, b, s, c, z, y]) => { const d = document.createElement("div"); d.className = "l"; d.style.cssText = `top:${y}px;font-size:${z}px;color:${c}`; d.innerHTML = s.split("\n").map(r => r.split(" ").map(w => `<span>${w}</span>`).join(" ")).join("\n"); $("lines").append(d); return [...d.querySelectorAll("span")]; });
+const show = (e, k, o, dy = 34) => { e.style.opacity = k * (1 - o); e.style.transform = `translateY(${(1 - k) * dy - o * 16}px) scale(${lerp(.965, 1, k)})`; e.style.filter = k < 1 || o > 0 ? `blur(${((1 - k) * 14 + o * 9).toFixed(2)}px)` : "none"; };
+boot(23.2, t => {
+  L.forEach(([a, b], i) => els[i].forEach((e, j) => show(e, eo(seg(t, a + j * .09, a + j * .09 + .34)), seg(t, b - .16, b))));
+  $("shade").style.opacity = eo(seg(t, 19.2, 20.4)); show($("ic"), eo(seg(t, 19.7, 20.25)), 0); show($("nm"), eo(seg(t, 19.85, 20.4)), 0); show($("cta"), eo(seg(t, 20.6, 21.2)), 0);
+});
+</script></body></html>

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skipilot: motion design</title>
+<!-- Motion design voor Instagram: 1080×1920, 12 s, loopt rond (het laatste beeld is even donker als het eerste). Geen stem.
+     Vijf bewegingen, elk op een hele of halve seconde (120 slagen per minuut, zodat er muziek onder past):
+       0,0  de lijn: een bergkam tekent zich, de route slingert naar beneden
+       2,5  de onderdelen: de camera trekt terug, kaartjes uit de app zweven binnen
+       5,5  het scherm: de kaartjes vallen op hun plek in de telefoon (het echte scherm, shots/en/route.png)
+       8,0  de pols: de Watch erbij, drie tikken
+      10,5  het merk: alles trekt samen tot het pictogram
+     De cijfers op de kaartjes zijn die van het scherm in de telefoon. Muziek: tools/promo-music.py motion.
+     Maken: PAGE=promo-motion FPS=60 BLUR=2 node tools/promo-video.mjs en -->
+<link rel="stylesheet" href="../../vendor/fonts.css">
+<style>
+  html,body{margin:0;background:#000;overflow:hidden}
+  #stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:0 0;font-family:'Barlow',system-ui,sans-serif;color:#fff;background:#070D15}
+  .abs{position:absolute;left:0;top:0;will-change:transform,opacity}
+  .full{width:1080px;height:1920px}
+  #bg{background:radial-gradient(90% 60% at 50% 42%,#14335A 0%,#0B1929 55%,#070D15 100%)}
+  #grid{background-image:radial-gradient(rgba(255,255,255,.16) 1.6px,transparent 1.7px);background-size:54px 54px;-webkit-mask-image:radial-gradient(70% 55% at 50% 45%,#000 20%,transparent 100%);mask-image:radial-gradient(70% 55% at 50% 45%,#000 20%,transparent 100%)}
+  #world{transform-origin:540px 960px}
+  #world svg{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:visible}
+  #peak{left:0;top:0;padding:10px 24px 13px;border-radius:30px;background:#fff;color:#0F1C2B;font-weight:700;font-size:38px;white-space:nowrap}
+  #space{width:1080px;height:1920px;perspective:1700px;perspective-origin:50% 46%}
+  .card{left:0;top:0;border-radius:36px;background:rgba(255,255,255,.96);color:#0F1C2B;box-shadow:0 30px 70px rgba(0,0,0,.45);padding:26px 34px;box-sizing:border-box;white-space:nowrap;transform-style:preserve-3d}
+  .card b{font-weight:700}
+  #c1 b{display:block;font-size:112px;line-height:.95;letter-spacing:-4px} #c1 span{display:block;margin-top:8px;font-weight:600;font-size:34px;color:#55687A}
+  #c2{display:flex;gap:14px;background:transparent;box-shadow:none;padding:0} #c2 i{font-style:normal;padding:16px 28px 19px;border-radius:40px;background:#fff;font-weight:700;font-size:40px;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+  #c3{display:flex;gap:16px;padding:22px 26px} #c3 i{font-style:normal;width:92px;height:92px;border-radius:24px;color:#fff;font-weight:700;font-size:44px;line-height:92px;text-align:center}
+  #c4{background:#0F1C2B;color:#fff;font-weight:700;font-size:48px;padding:30px 64px 34px;border-radius:60px}
+  #c5{padding-right:128px}
+  #c5 b{font-size:92px;letter-spacing:-3px;line-height:1} #c5 span{display:block;font-weight:600;font-size:32px;color:#55687A;margin-top:4px}
+  #c5 u{position:absolute;right:30px;top:28px;width:66px;height:66px;border-radius:50%;background:#FFC400;box-shadow:0 0 0 12px rgba(255,196,0,.25);text-decoration:none}
+  #phone{left:230px;top:430px;width:620px;height:1297px;transform-style:preserve-3d;opacity:0}
+  #phone .body{position:absolute;inset:0;border-radius:96px;background:linear-gradient(120deg,#C9D0D8 0%,#5B6470 14%,#161B22 46%,#2B323C 72%,#B9C1CB 100%);box-shadow:0 80px 160px rgba(0,0,0,.7),0 0 0 2px rgba(255,255,255,.25) inset}
+  #phone .bezel{position:absolute;inset:8px;border-radius:88px;background:#020305}
+  #phone img{position:absolute;left:21px;top:21px;width:578px;height:1255px;border-radius:70px}
+  #phone .glass{position:absolute;left:21px;top:21px;width:578px;height:1255px;border-radius:70px;overflow:hidden}
+  #phone .glass i{position:absolute;left:-70%;top:-20%;width:90%;height:140%;background:linear-gradient(100deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.32) 50%,rgba(255,255,255,0) 70%)}
+  #watch{left:640px;top:1010px;width:360px;height:430px;transform-style:preserve-3d;opacity:0}
+  #watch .case{position:absolute;inset:0;border-radius:94px;background:linear-gradient(135deg,#D5DAE0 0%,#59616C 16%,#0b0f14 50%,#333A45 80%,#C2C9D2 100%);box-shadow:0 60px 120px rgba(0,0,0,.75),0 0 0 2px rgba(255,255,255,.25) inset}
+  #watch img{position:absolute;left:21px;top:24px;width:318px;height:382px;border-radius:72px}
+  .ring{left:640px;top:1010px;width:360px;height:430px;border-radius:100px;border:6px solid #FFC400;opacity:0}
+  #line{left:0;top:168px;width:1080px;text-align:center}
+  #line b{display:block;font-weight:700;font-size:104px;line-height:1;letter-spacing:-3px}
+  #line b em{font-style:normal;color:#FFC400}
+  #brand{text-align:center;opacity:0}
+  #brand img{position:absolute;left:390px;top:640px;width:300px;height:300px;border-radius:70px;box-shadow:0 40px 140px rgba(31,127,214,.6)}
+  #brand b{position:absolute;left:0;top:1000px;width:1080px;font-weight:700;font-size:160px;letter-spacing:-5px}
+  #brand span{position:absolute;left:0;top:1196px;width:1080px;font-weight:600;font-size:44px;letter-spacing:8px;text-transform:uppercase;color:#9FB6CC}
+  #veil{background:#070D15;opacity:0}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg" class="abs full"></div><div id="grid" class="abs full"></div>
+  <div id="world" class="abs full">
+    <svg viewBox="0 0 1080 1920">
+      <defs><filter id="gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="10"/></filter></defs>
+      <path id="ridge2" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M-40 1290 L150 1090 L250 1160 L400 960 L500 1050 L640 860 L760 1010 L850 930 L1120 1230"/>
+      <path id="ridge" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="M-40 1400 L120 1250 L210 1310 L380 1080 L470 1180 L620 760 L740 1060 L820 990 L980 1240 L1120 1330"/>
+      <path id="routeGlow" fill="none" stroke="#FFC400" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#gl)" opacity=".7"/>
+      <path id="route" fill="none" stroke="#FFC400" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" d="M620 760 C660 860 560 900 600 990 C640 1080 500 1110 520 1200 C540 1290 400 1300 420 1390 C435 1460 330 1480 300 1560"/>
+      <circle id="dot" r="20" fill="#fff" stroke="#FFC400" stroke-width="9"/>
+      <circle id="start" cx="620" cy="760" r="15" fill="#FFC400"/>
+    </svg>
+    <div id="peak" class="abs">▲ 3,221 m</div>
+  </div>
+  <div id="space" class="abs">
+    <div id="c1" class="abs card"><b>3 h 39</b><span>29.2 km of runs</span></div>
+    <div id="c2" class="abs card"><i>12 runs</i><i>13 lifts</i></div>
+    <div id="c3" class="abs card"><i style="background:#1E66CC">12</i><i style="background:#D22E2E">7</i><i style="background:#121417">31</i></div>
+    <div id="c4" class="abs card">▶ Start navigation</div>
+    <div id="c5" class="abs card"><u></u><b>−10°</b><span>at the top</span></div>
+    <div id="phone" class="abs"><div class="body"></div><div class="bezel"></div><img src="../screenshots/1290x2796/en-1.jpg" id="scr" alt="" style="display:none"><img src="shots/en/route.png" alt=""><div class="glass"><i></i></div></div>
+    <div id="rings"></div>
+    <div id="watch" class="abs"><div class="case"></div><img src="shots/watch-en/right.png" alt=""></div>
+  </div>
+  <div id="line" class="abs"><b></b></div>
+  <div id="brand" class="abs full"><img src="../../icons/icon-512.png" alt=""><b>Skipilot</b><span>Free on the App Store</span></div>
+  <div id="veil" class="abs full"></div>
+</div>
+<script src="kit.js"></script>
+<script>
+const DUR = 12, T = {parts:2.5, screen:5.5, wrist:8.0, brand:10.5};
+$("scr").remove();
+// lengtes van de lijnen, voor het tekenen
+const ridge = $("ridge"), ridge2 = $("ridge2"), route = $("route"), glow = $("routeGlow"); glow.setAttribute("d", route.getAttribute("d"));
+const LEN = {ridge:ridge.getTotalLength(), ridge2:ridge2.getTotalLength(), route:route.getTotalLength()};
+for(const [el, n] of [[ridge, LEN.ridge], [ridge2, LEN.ridge2], [route, LEN.route], [glow, LEN.route]]) el.style.strokeDasharray = n;
+const rings = [0, 1, 2].map(() => { const r = document.createElement("div"); r.className = "abs ring"; $("rings").appendChild(r); return r; });
+// de kaartjes: [id, plek in de ruimte (x, y, diepte, kanteling), plek op het scherm van de telefoon (x, y, schaal), moment van binnenkomst]
+const CARDS = [["c1", 90, 420, 60, -10, 268, 1228, .42, 0], ["c2", 500, 790, -40, 9, 262, 1352, .4, .18], ["c3", 120, 1040, 20, 7, 420, 900, .5, .34], ["c4", 420, 1330, 80, -6, 300, 1432, .52, .5], ["c5", 650, 480, -70, 12, 300, 640, .4, .26]];
+const spring = u => u <= 0 ? 0 : u >= 1 ? 1 : 1 - Math.exp(-6.5 * u) * Math.cos(11 * u);   // veren met een kleine doorschieter
+const LINES = [[.5, T.parts - .2, "Every mountain<br>has a <em>line.</em>"], [T.parts + .5, T.screen - .2, "Runs. Lifts.<br><em>Weather.</em>"], [T.screen + .5, T.wrist - .2, "One tap.<br><em>Your whole day.</em>"], [T.wrist + .5, T.brand - .2, "Your Watch<br><em>taps the way.</em>"]];
+function render(t){
+  // ----- de lijn -----
+  const d1 = eio(seg(t, .1, 1.5)), d2 = eio(seg(t, .3, 1.7)), dr = eio(seg(t, 1.1, 2.4));
+  ridge.style.strokeDashoffset = LEN.ridge * (1 - d1); ridge2.style.strokeDashoffset = LEN.ridge2 * (1 - d2);
+  route.style.strokeDashoffset = glow.style.strokeDashoffset = LEN.route * (1 - dr);
+  const loopU = (t < T.parts ? dr : ((t - T.parts) / 2.6) % 1), p = route.getPointAtLength(LEN.route * loopU), dot = $("dot");
+  dot.setAttribute("cx", p.x); dot.setAttribute("cy", p.y); dot.style.opacity = t > 1.1 ? 1 : 0; $("start").style.opacity = seg(t, .95, 1.15);
+  const pk = $("peak"), pu = spring(seg(t, 1.0, 1.7)); pk.style.opacity = Math.min(1, pu * 2); pk.style.transform = `translate(${660}px,${690 - pu * 30}px) scale(${.6 + pu * .4})`;
+  // de camera trekt terug bij de onderdelen, en de wereld verdwijnt achter het scherm
+  const back1 = eio(seg(t, T.parts - .1, T.parts + 1.0)), gone = eio(seg(t, T.screen - .2, T.screen + .6)), W = $("world");
+  W.style.transform = `translateY(${-back1 * 40}px) scale(${1 - back1 * .2 - gone * .25})`; W.style.opacity = (1 - back1 * .45) * (1 - gone);
+  $("grid").style.opacity = .5 + .5 * Math.sin(t * 1.1) * .3; $("grid").style.backgroundPosition = `0px ${t * 14}px`;
+  // ----- de kaartjes: binnenzweven, drijven, en dan op hun plek in de telefoon vallen -----
+  const fall = eio(seg(t, T.screen - .1, T.screen + .9)), Pin = eio(seg(t, T.screen - .2, T.screen + .8));
+  for(const [id, x, y, z, ry, px, py, ps, d] of CARDS){
+    const el = $(id), a = spring(seg(t, T.parts + d, T.parts + d + .9)), drift = Math.sin(t * 1.3 + x) * 14;
+    const cx = lerp(x, px, fall), cy = lerp(y + drift * (1 - fall), py, fall), sc = lerp(1, ps, fall);
+    el.style.opacity = Math.min(1, a * 1.6) * (1 - seg(t, T.screen + .55, T.screen + .95));
+    el.style.transform = `translate3d(${cx}px,${cy + (1 - a) * 220}px,${z * (1 - fall)}px) rotateY(${ry * (1 - fall) + (1 - a) * 30}deg) rotateX(${(1 - a) * -24}deg) scale(${sc * (.7 + .3 * a)})`;
+  }
+  // ----- de telefoon -----
+  const Ph = $("phone"), toWrist = eio(seg(t, T.wrist - .1, T.wrist + .8)), out = eio(seg(t, T.brand - .25, T.brand + .35));
+  Ph.style.opacity = Pin * (1 - out);
+  Ph.style.transform = `translate3d(${-toWrist * 150}px,${(1 - Pin) * 160 + toWrist * 10}px,${(1 - Pin) * -500 - toWrist * 120 - out * 700}px) rotateY(${(1 - Pin) * -38 + 7 * Math.sin(t * .9) * Pin + toWrist * 14}deg) rotateX(${(1 - Pin) * 16 + 4}deg) scale(${.94 - out * .5})`;
+  Ph.querySelector(".glass i").style.transform = `translateX(${(t - T.screen) * 190}px)`;
+  // ----- de Watch: drie tikken -----
+  const Wt = $("watch"), wi = spring(seg(t, T.wrist + .15, T.wrist + 1.0)), taps = [T.wrist + 1.0, T.wrist + 1.16, T.wrist + 1.32]; let hit = 0;
+  for(const x of taps){ const k = (t - x) / .13; if(k > 0 && k < 1) hit = Math.sin(Math.PI * k); }
+  Wt.style.opacity = Math.min(1, wi * 2) * (1 - out);
+  const wt = `translate3d(${(1 - wi) * 380 + hit * 16}px,${out * -200}px,${hit * 50 - out * 600}px) rotateY(${-22 + wi * 4}deg) rotateX(8deg) rotateZ(${5 + hit * 1.5}deg)`; Wt.style.transform = wt + ` scale(${1 + hit * .04 - out * .5})`;
+  rings.forEach((r, i) => { const u = seg(t, taps[i], taps[i] + .5); r.style.opacity = u > 0 && u < 1 ? (1 - u) * (1 - out) : 0; r.style.transform = wt + ` scale(${1 + u * .35})`; });
+  // ----- de regels -----
+  const ln = LINES.find(l => t >= l[0] && t < l[1]), Ln = $("line");
+  if(ln){ Ln.querySelector("b").innerHTML = ln[2]; const u = Math.min(eo(seg(t, ln[0], ln[0] + .45)), 1 - seg(t, ln[1] - .25, ln[1])); Ln.style.opacity = u; Ln.style.filter = u < 1 ? `blur(${(1 - u) * 12}px)` : "none"; Ln.style.transform = `translateY(${(1 - eo(seg(t, ln[0], ln[0] + .6))) * 30}px)`; } else Ln.style.opacity = 0;
+  // ----- het merk -----
+  const Br = $("brand"), bu = seg(t, T.brand + .05, T.brand + .6); Br.style.opacity = t >= T.brand ? 1 : 0;
+  Br.querySelector("img").style.opacity = Math.min(1, bu * 2); Br.querySelector("img").style.transform = `scale(${.3 + .7 * spring(bu)})`;
+  const bb = Br.querySelector("b"), b2 = eo(seg(t, T.brand + .25, T.brand + .8)); bb.style.opacity = b2; bb.style.letterSpacing = lerp(26, -5, b2) + "px"; Br.querySelector("span").style.opacity = seg(t, T.brand + .6, T.brand + .95);
+  // rond: het laatste beeld is even donker als het eerste
+  $("veil").style.opacity = Math.max(1 - seg(t, 0, .35), seg(t, DUR - .35, DUR - .02));
+}
+boot(DUR, render);
+</script>
+</body>
+</html>
