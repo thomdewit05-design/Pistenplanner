@@ -88,8 +88,9 @@ class Onderz(Marmot):                                       # de marmot als onde
 veer = lambda u: 0. if u <= 0 else 1 - math.exp(-6 * u) * (cos(8 * u) + .75 * sin(8 * u))                                     # zacht begin, schiet iets door en komt terug
 def reeksv(t, *K):                                          # als reeks, maar ogen en hoofd gaan eerst en de handen komen na; voeten schieten niet door
     D_ = dict(kijk=.07, lid=.06, brauw=.05, hoofd=.03, hand=-.03, hrol=-.03); uit = {}
+    P0 = meng(K[0][1], {k: v for _, h, *_d in K for k, v in h.items()}, 0.)                         # alle sleutels vanaf het begin aanwezig
     def q(tt, f):
-        p = K[0][1]
+        p = P0
         for (t1, h, d) in K[1:]:
             if tt > t1: p = meng(p, h, f((tt - t1) / d))
         return p
