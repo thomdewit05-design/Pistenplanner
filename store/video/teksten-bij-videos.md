@@ -4,6 +4,19 @@ Klaar om te plakken. Instagram staat maximaal 5 hashtags toe: gebruik daar de ee
 
 ## De 3D-films (nieuwste eerst)
 
+### The herd (sketch, nep-natuurdocumentaire deel 2)
+Bestand: `skipilot-promo-herd-en-final.mp4`
+
+```
+The herd is ready to leave. It has been ready for forty minutes. 🎥🐿️
+
+Lost each other again? See your group on the map, set a meeting point and get a route to it. Skipilot is free on the App Store.
+
+Tag the one who always needs to pee 👇
+
+#skiing #skitok #skihumor #skitrip #skipilot
+```
+
 ### The lost skier (sketch, nep-natuurdocumentaire)
 Bestand: `skipilot-promo-wild-en-final.mp4`
 
